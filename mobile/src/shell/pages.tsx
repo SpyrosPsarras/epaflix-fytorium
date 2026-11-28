@@ -81,7 +81,7 @@ function PlantRows({ plants, open, header, read = 'plants', onEntry = true, quer
   useReadOnShow(read, onEntry);
   return (
     <FlatList
-      data={plants} keyExtractor={(plant) => plant.id} ListHeaderComponent={header} testID="plant-rows" {...useSavedScroll(query?.trim().toLowerCase())}
+      data={plants} keyExtractor={(plant) => plant.id} ListHeaderComponent={header} testID="plant-rows" {...useSavedScroll(query?.trim())}
       // Find opens with the keyboard up; the first tap on a result opens it instead of only closing the keyboard.
       keyboardShouldPersistTaps="handled"
       renderItem={({ item }) => (
@@ -254,19 +254,26 @@ export function PlantPage() {
   // W6-P22: the plant and its cover read each time the page is shown, and while shown when the app comes back to
   // the foreground or online, so a change made elsewhere shows and a cover that failed loads again. A hidden page
   // reads nothing (W6-A2).
+  // Only the newest read updates the page, so a slow older read cannot bring back a cover that changed since.
+  const reads = useRef(0);
   useFocusEffect(useCallback(() => {
     let current = true;
-    const read = () => void deps.care.plant(route.params.id).then(async (row) => {
-      if (!current || !row) return;
-      const [fresh] = parsePlants(`[${row.json}]`);
-      if (!fresh) return;
-      setPlant(fresh);
-      const member = deps.care.get().member;
-      const id = fresh.coverPhotoId;
-      if (!id || !member) return;
-      const uri = await deps.photos.load(member, id, 'display');
-      if (current) setCover({ id, uri });
-    }).catch(() => undefined);
+    const read = () => {
+      const ticket = ++reads.current;
+      const newest = () => current && reads.current === ticket;
+      void deps.care.plant(route.params.id).then(async (row) => {
+        if (!newest()) return;
+        // Without the plant's own read (none cached and it failed), the list row still names its cover.
+        const [fresh] = row ? parsePlants(`[${row.json}]`) : parsePlants(deps.care.get().plants).filter((entry) => entry.id === route.params.id);
+        if (!fresh) return;
+        if (row) setPlant(fresh);
+        const member = deps.care.get().member;
+        const id = fresh.coverPhotoId;
+        if (!id || !member) return;
+        const uri = await deps.photos.load(member, id, 'display');
+        if (newest()) setCover({ id, uri });
+      }).catch(() => undefined);
+    };
     read();
     const stop = deps.care.onReturn(read);
     return () => { current = false; stop(); };

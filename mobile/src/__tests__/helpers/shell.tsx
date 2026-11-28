@@ -27,6 +27,7 @@ export async function setup(member: Member = owner) {
   let displayName: unknown = 'Synthetic member';
   const coverFails = new Set<string>();
   let coverLoads = 0;
+  const coverHolds = new Map<string, Promise<void>>();
   const api = {
     request: async (path: string): Promise<RawResponse> => {
       const body: Record<string, string> = {
@@ -48,7 +49,11 @@ export async function setup(member: Member = owner) {
   await care.refresh();
   // Every cover loads as a file named after its id, so a test can see which cover shows.
   const photos = {
-    load: async (_member: Member, id: string) => { coverLoads += 1; return coverFails.has(id) ? null : `file:///photos/${id}.jpg`; },
+    load: async (_member: Member, id: string) => {
+      coverLoads += 1;
+      await coverHolds.get(id);
+      return coverFails.has(id) ? null : `file:///photos/${id}.jpg`;
+    },
   } as unknown as PhotoCache;
   const states: (NavigationState | undefined)[] = [];
   const homes = new Set<() => void>();
@@ -85,6 +90,11 @@ export async function setup(member: Member = owner) {
     fail: (path: string, on: boolean) => { if (on) failing.add(path); else failing.delete(path); },
     failCover: (id: string, on: boolean) => { if (on) coverFails.add(id); else coverFails.delete(id); },
     coverLoads: () => coverLoads,
+    holdCover: (id: string) => {
+      let release!: () => void;
+      coverHolds.set(id, new Promise<void>((resolve) => { release = resolve; }));
+      return () => { coverHolds.delete(id); release(); };
+    },
     setDisplayName: (value: unknown) => { displayName = value; },
     care,
     shell: () => shell!,

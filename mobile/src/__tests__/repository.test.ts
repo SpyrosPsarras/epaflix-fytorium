@@ -415,3 +415,19 @@ test('a plant or cover id the plant page and photo cache cannot read keeps the l
   const older = parsePlants(JSON.stringify([{ ...plantRow('p1', 'A'), id: 'plant 1' }, { ...plantRow('p2', 'B'), cover_photo_id: 'photo 1' }]));
   expect(older.map((plant) => [plant.id, plant.coverPhotoId])).toEqual([['p2', null]]);
 });
+
+test('an identity whose member id is not one safe path segment changes nothing', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  for (const id of ['', 'a/b', '../m2']) {
+    h.route('/api/me', () => ({ body: identity(id, 'owner') }));
+    await h.repository.refresh();
+    expect(h.repository.get()).toMatchObject({ member: { id: 'm1', role: 'owner' }, plants: PLANTS, serverUnavailable: true });
+  }
+  expect(h.changes).toEqual([{ id: 'm1', role: 'owner' }]);
+});
+
+test('older cached rows without a text id are left out and the valid plants stay', () => {
+  const rows = parsePlants(JSON.stringify([null, { display_name: 'No id' }, { ...plantRow('p1', 'A'), id: 7 }, plantRow('p2', 'Kept')]));
+  expect(rows.map((plant) => plant.id)).toEqual(['p2']);
+});

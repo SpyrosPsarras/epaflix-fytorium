@@ -12,7 +12,7 @@ export const DISCARD: Question = {
 export type Hidden = { tab: TabName; question: Question };
 
 // What a tab tap, reselect, notification tap or "View imported plants" asked for while a save was in flight (W6-P21).
-export type Intent = { kind: 'home' } | { kind: 'tab'; tab: string; reselect: boolean } | { kind: 'run'; run(): void };
+export type Intent = { kind: 'home' } | { kind: 'tab'; tab: string } | { kind: 'run'; run(): void };
 
 type Shell = {
   // W6-P21: pages with a save, delete or upload in flight; tab changes wait for them.

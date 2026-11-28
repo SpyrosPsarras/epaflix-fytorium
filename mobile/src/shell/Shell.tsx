@@ -86,8 +86,9 @@ function run(intent: Intent) {
   if (intent.kind === 'home') {
     navigation.dispatch(CommonActions.navigate('Today'));
     popToRoot('Today');
-  } else if (intent.reselect && shownTab() === intent.tab) {
-    // Still the shown tab when the save ended: a reselect. Otherwise the tap shows that tab (Kotlin tabTap).
+  } else if (shownTab() === intent.tab) {
+    // A tab tap is a reselect if its tab is the shown one when it runs, whatever was shown when it was made
+    // (Kotlin tabTap); otherwise it shows that tab.
     reselect(intent.tab);
   } else {
     navigation.dispatch(CommonActions.navigate(intent.tab));
@@ -172,7 +173,7 @@ export function Shell({ member, theme, initialState, onState, subscribeOpenHome 
             const again = tabNavigation.isFocused();
             if (shell.saving.size > 0) {
               event.preventDefault();
-              shell.request({ kind: 'tab', tab: route.name, reselect: again });
+              shell.request({ kind: 'tab', tab: route.name });
             } else if (again && (stackOf(route.name)?.routes?.length ?? 1) === 1) {
               reselect(route.name);
             }

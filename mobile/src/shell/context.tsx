@@ -1,9 +1,9 @@
 import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 import { useRoute } from '@react-navigation/native';
 import type { Repository, CareState } from '../data/repository';
-import { SAFE_ID, type PhotoCache } from '../data/photos';
+import type { PhotoCache } from '../data/photos';
 import type { Drafts } from '../data/drafts';
-import { memberKey } from '../data/cache';
+import { SAFE_ID, memberKey } from '../data/cache';
 import { pageKey, type TabName } from './routes';
 
 export type AppDeps = {
@@ -94,7 +94,7 @@ export function parsePlants(json: string | null): Plant[] {
     const rows = JSON.parse(json);
     // A row cached before ids were checked: a plant the page cannot read is left out, a cover it cannot read is dropped.
     return Array.isArray(rows)
-      ? rows.filter((row) => SAFE_ID.test(String(row?.id))).map((row) => ({
+      ? rows.filter((row) => typeof row?.id === 'string' && SAFE_ID.test(row.id)).map((row) => ({
         id: String(row.id), name: String(row.display_name ?? row.nickname ?? row.canonical_name ?? 'Plant'),
         // Text even from a copy cached before replies were checked, so search never meets a number.
         scientificName: row.scientific_name == null ? null : String(row.scientific_name),

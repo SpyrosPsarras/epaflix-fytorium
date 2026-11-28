@@ -1,7 +1,6 @@
 import type { Api } from '../api/client';
 import { NetworkError } from '../api/client';
-import { CareCache, parseMember, sameMember, type Member } from './cache';
-import { SAFE_ID } from './photos';
+import { CareCache, SAFE_ID, parseMember, sameMember, type Member } from './cache';
 
 export type CareState = {
   member: Member | null;

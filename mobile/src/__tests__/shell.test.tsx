@@ -849,3 +849,50 @@ test('W6-P21: a reselect held for a save shows that tab if the user left it mean
   await act(async () => h.shell().setSaving('plants', false));
   expect(selected('Plants')).toBe(true);
 });
+
+test('W6-P22: an older cover load that answers last does not hide the newer cover', async () => {
+  const h = await setup();
+  h.renamePlant('p1', 'Synthetic fern', 'ca');
+  const releaseA = h.holdCover('ca');
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  h.renamePlant('p1', 'Synthetic fern', 'cb');
+  await act(async () => { h.care.returned(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(await screen.findByText('file:///photos/cb.jpg')).toBeTruthy();
+  await act(async () => { releaseA(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.getByText('file:///photos/cb.jpg')).toBeTruthy();
+});
+
+test('a plant page whose own read fails still loads the cover the list names', async () => {
+  const h = await setup();
+  h.renamePlant('p1', 'Synthetic fern', 'c1');
+  await act(async () => { await h.care.refreshPlants(); });
+  h.fail('/api/plants/p1', true);
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  expect(await screen.findByText('file:///photos/c1.jpg')).toBeTruthy();
+});
+
+test('a search changed only in letter case starts at the top, as Kotlin compares the trimmed query', async () => {
+  await setup();
+  await press(tab('Plants'));
+  const rows = () => within(screen.getByTestId('plants-root')).getByTestId('plant-rows');
+  await fireEvent.changeText(screen.getByTestId('plants-search'), 'fern');
+  await fireEvent(rows(), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 120 } } });
+  await fireEvent.changeText(screen.getByTestId('plants-search'), ' fern ');
+  expect(rows().props.contentOffset).toEqual({ x: 0, y: 120 });
+  await fireEvent.changeText(screen.getByTestId('plants-search'), 'Fern');
+  expect(rows().props.contentOffset).toEqual({ x: 0, y: 0 });
+});
+
+test('W6-P21: a held tab tap is a reselect if its tab is shown when it runs', async () => {
+  const h = await setup();
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  await press(tab('Plants'));
+  await act(async () => h.shell().setSaving('plants', true));
+  await press(tab('Today'));
+  await systemBack();
+  expect(selected('Today')).toBe(true);
+  expect(screen.getByTestId('plant-p1')).toBeTruthy();
+  await act(async () => h.shell().setSaving('plants', false));
+  expect(screen.getByTestId('today-root')).toBeTruthy();
+  expect(screen.queryByTestId('plant-p1')).toBeNull();
+});

@@ -1,5 +1,8 @@
 import type { Db } from './db';
 
+// Ids that may name a cache row, a photo file or a folder: one path segment.
+export const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+
 export type Role = 'owner' | 'family' | 'sitter';
 export type Member = { id: string; role: Role };
 export const sameMember = (a: Member | null, b: Member | null) => a?.id === b?.id && a?.role === b?.role;
@@ -8,7 +11,8 @@ export const memberKey = (member: Member) => `${member.id}.${member.role}`;
 
 export function parseMember(identity: string): Member {
   const member = JSON.parse(identity)?.member;
-  if (typeof member?.id !== 'string' || !['owner', 'family', 'sitter'].includes(member?.role)) throw new Error('Invalid identity');
+  // The id names the member's cache rows and photo folder, so it must be one safe path segment.
+  if (typeof member?.id !== 'string' || !SAFE_ID.test(member.id) || !['owner', 'family', 'sitter'].includes(member?.role)) throw new Error('Invalid identity');
   return { id: member.id, role: member.role };
 }
 
