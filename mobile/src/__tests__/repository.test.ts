@@ -123,6 +123,7 @@ function memoryDisk() {
     write: async (folder, name, base64) => { files.set(`${folder}/${name}`, base64); },
     remove: (folder, name) => { files.delete(`${folder}/${name}`); },
     removeAll: () => files.clear(),
+    files: () => [...files.keys()],
   };
   return { disk, files };
 }
@@ -430,4 +431,23 @@ test('an identity whose member id is not one safe path segment changes nothing',
 test('older cached rows without a text id are left out and the valid plants stay', () => {
   const rows = parsePlants(JSON.stringify([null, { display_name: 'No id' }, { ...plantRow('p1', 'A'), id: 7 }, plantRow('p2', 'Kept')]));
   expect(rows.map((plant) => plant.id)).toEqual(['p2']);
+});
+
+test('at start the photo cache drops files it never indexed and rows whose file is gone, so the cap counts the disk', async () => {
+  const db = nodeDb();
+  const { disk, files } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/thumb', () => ({ body: base64Of(8) }));
+  s.route('/api/photos/b/thumb', () => ({ body: base64Of(8) }));
+  const first = new PhotoCache(db, disk, s.api as never, () => true, () => owner, 16);
+  await first.load(owner, 'a');
+  await first.load(owner, 'b');
+  // The process ended after writing c's file and before indexing it, and after removing b's file but not its row.
+  files.set('m1.owner/c.thumb.jpg', base64Of(8));
+  files.delete('m1.owner/b.thumb.jpg');
+  const restarted = new PhotoCache(db, disk, s.api as never, () => true, () => owner, 16);
+  expect([...files.keys()]).toEqual(['m1.owner/a.thumb.jpg']);
+  expect(db.all<{ key: string }>('SELECT key FROM photo_cache').map((row) => row.key)).toEqual(['m1.owner/a/thumb']);
+  const bytes = [...files.values()].reduce((sum, body) => sum + Buffer.from(body, 'base64').length, 0);
+  expect(bytes).toBe(restarted.totalBytes());
 });

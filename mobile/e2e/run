@@ -366,7 +366,10 @@ w3() {
   ! adb shell pidof "$package" >/dev/null || fail 'process survived am kill'
   launch
   wait_for 'the draft after process death' visible 'text="Kept draft"'
-  pass 'After process death the Plants stack and its draft came back'
+  # The start-up check keeps indexed photo files: the cover file and its row are still there.
+  [ -n "$(photo_files)" ] || fail 'the start-up photo check removed an indexed file'
+  [ "$(app_db "SELECT count(*) FROM photo_cache WHERE key LIKE '%/display'")" -ge 1 ] || fail 'the start-up photo check dropped an indexed row'
+  pass 'After process death the Plants stack and its draft came back, and the cached photo stayed'
 
   # Removing the task in Recents ends it; the next start opens Today at its root without the draft.
   adb shell input keyevent KEYCODE_APP_SWITCH

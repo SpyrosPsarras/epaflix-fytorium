@@ -869,6 +869,11 @@ test('a plant page whose own read fails still loads the cover the list names', a
   h.fail('/api/plants/p1', true);
   await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
   expect(await screen.findByText('file:///photos/c1.jpg')).toBeTruthy();
+  await press(tab('More'));
+  h.renamePlant('p1', 'Synthetic fern', 'c2');
+  await act(async () => { await h.care.refreshPlants(); });
+  await press(tab('Today'));
+  expect(await screen.findByText('file:///photos/c2.jpg')).toBeTruthy();
 });
 
 test('a search changed only in letter case starts at the top, as Kotlin compares the trimmed query', async () => {

@@ -266,7 +266,7 @@ export function PlantPage() {
         // Without the plant's own read (none cached and it failed), the list row still names its cover.
         const [fresh] = row ? parsePlants(`[${row.json}]`) : parsePlants(deps.care.get().plants).filter((entry) => entry.id === route.params.id);
         if (!fresh) return;
-        if (row) setPlant(fresh);
+        setPlant(fresh);
         const member = deps.care.get().member;
         const id = fresh.coverPhotoId;
         if (!id || !member) return;

@@ -9,6 +9,8 @@ export type Disk = {
   write(folder: string, name: string, base64: string): Promise<void>;
   remove(folder: string, name: string): void;
   removeAll(): void;
+  // Every file as "folder/name", for the start-up check against the index.
+  files(): string[];
 };
 
 const CAP_BYTES = 50 * 1024 * 1024;
@@ -30,6 +32,22 @@ export class PhotoCache {
     private readonly capBytes = CAP_BYTES,
   ) {
     this.clock = db.get<{ last: number | null }>('SELECT MAX(used_at) AS last FROM photo_cache')?.last ?? 0;
+    this.reconcile();
+  }
+
+  // A process ended between writing a file and indexing it leaves a file the cap does not count, and one ended
+  // during a removal leaves a row without its file. At start both go, so the index is what is on disk.
+  private reconcile() {
+    const rows = this.db.all<{ key: string; file: string }>('SELECT key, file FROM photo_cache');
+    const indexed = new Set(rows.map((row) => row.file));
+    const onDisk = new Set(this.disk.files());
+    for (const file of onDisk) {
+      if (indexed.has(file)) continue;
+      const [folder, name] = file.split('/');
+      this.disk.remove(folder, name);
+    }
+    for (const row of rows) if (!onDisk.has(row.file)) this.db.run('DELETE FROM photo_cache WHERE key = ?', row.key);
+    this.trim();
   }
 
   async load(member: Member, photoId: string, variant: Variant = 'thumb'): Promise<string | null> {
@@ -108,6 +126,12 @@ export function fileDisk(): Disk {
     },
     removeAll() {
       if (root.info().exists) root.delete();
+    },
+    files() {
+      if (!root.info().exists) return [];
+      return root.list().flatMap((folder) => (folder instanceof Directory
+        ? folder.list().filter((entry) => entry instanceof File).map((file) => `${folder.name}/${file.name}`)
+        : []));
     },
   };
 }
