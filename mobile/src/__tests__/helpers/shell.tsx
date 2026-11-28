@@ -13,7 +13,10 @@ import { Shell, navigation } from '../../shell/Shell';
 import { nodeDb } from './nodeDb';
 
 export const owner: Member = { id: 'm1', role: 'owner' };
-export const plantRow = (id: string, name: string, cover: string | null = null) => ({ id, display_name: name, scientific_name: 'Testoria lucida', status: 'active', cover_photo_id: cover });
+export const plantRow = (id: string, name: string, cover: string | null = null) => ({
+  id, display_name: name, scientific_name: id === 'p2' ? 'Thymus synthetica' : 'Testoria lucida', status: 'active',
+  site_name: id === 'p2' ? 'Synthetic kitchen' : 'Synthetic window', cover_photo_id: cover,
+});
 
 export async function setup(member: Member = owner) {
   const db = nodeDb();
@@ -49,11 +52,12 @@ export async function setup(member: Member = owner) {
   const logout = jest.fn();
   const deps = { care, photos, drafts, appVersion: '2.0.0', serverVersion: null, online: true, busy: false, logout, copyDiagnostics: jest.fn(), moveTaskToBack: () => { moved += 1; },
     setBackHandled: (value: boolean) => { handlesBack = value; } };
+  const subscribeOpenHome = (listener: () => void) => { homes.add(listener); return () => { homes.delete(listener); }; };
   function Host({ initialState }: { initialState?: NavigationState }) {
     const state = useSyncExternalStore(care.subscribe, care.get);
     return (
       <Shell member={state.member} theme={DefaultTheme} initialState={initialState} onState={(next) => states.push(next)}
-        subscribeOpenHome={(listener) => { homes.add(listener); return () => homes.delete(listener); }} />
+        subscribeOpenHome={subscribeOpenHome} />
     );
   }
   const tree = (initialState?: NavigationState, extra?: ReactNode) => (

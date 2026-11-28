@@ -747,3 +747,18 @@ test('W6-P22: a shown plant list reads alone when the app comes back, also while
   await act(async () => { h.care.returned(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   expect(within(screen.getByTestId('plants-root')).getByText('Synthetic ivy')).toBeTruthy();
 });
+
+test('W6-P13: Find and the Plants search match the name, the scientific name or the site', async () => {
+  await setup();
+  await press(within(screen.getByTestId('today-root')).getByText('Find a plant'));
+  const results = () => within(screen.getAllByTestId('plant-rows').at(-1)!).queryAllByText(/^Synthetic (fern|thyme)$/).map((row) => row.props.children);
+  for (const [query, found] of [['thyme', ['Synthetic thyme']], ['Thymus', ['Synthetic thyme']], ['kitchen', ['Synthetic thyme']], ['Testoria', ['Synthetic fern']]] as const) {
+    await fireEvent.changeText(screen.getByTestId('find-search'), query);
+    expect({ query, found: results() }).toEqual({ query, found });
+  }
+  await systemBack();
+  await press(tab('Plants'));
+  await fireEvent.changeText(screen.getByTestId('plants-search'), 'window');
+  expect(within(screen.getByTestId('plants-root')).queryByText('Synthetic thyme')).toBeNull();
+  expect(within(screen.getByTestId('plants-root')).getByText('Synthetic fern')).toBeTruthy();
+});

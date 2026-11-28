@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, FlatList, ScrollView, View } from 'react-native';
+import { BackHandler, FlatList, Keyboard, ScrollView, View } from 'react-native';
 import { CommonActions, StackActions, useFocusEffect, useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { Appbar, Button, List, Text, TextInput, useTheme } from 'react-native-paper';
 import { AboutPage } from '../screens/AboutPage';
 import { LogoutDialog } from '../screens/LogoutDialog';
-import { parsePlants, useCare, useDeps, useDraft, useTabShown, type Plant } from './context';
+import { matchesSearch, parsePlants, statusText, useCare, useDeps, useDraft, useTabShown, type Plant } from './context';
 import { LeaveGuard, QuestionDialog, useShell, type Hidden } from './guards';
 import { navigation as root, rootToTop, stackOf } from './actions';
 import type { RootParams, StackParams } from './routes';
@@ -85,10 +85,7 @@ function PlantRows({ plants, open, header, read = 'plants', onEntry = true }: {
 // shortcut: W3 holding pages; the Today, Plants, Journal and More waves replace their bodies, not their navigation.
 // Offline, or Fytorium not answering, with the time of the last good read (W2; Find shows it too, W6-P13).
 function StatusLine() {
-  const care = useCare();
-  const updated = care.lastUpdated ? new Date(care.lastUpdated).toTimeString().slice(0, 5) : null;
-  const status = care.offline ? `Offline${updated ? ` · updated ${updated}` : ''}` : care.serverUnavailable ? "Fytorium isn't responding" : '';
-  return <Text testID="status-line" style={{ marginHorizontal: 16, minHeight: 20 }}>{status}</Text>;
+  return <Text testID="status-line" style={{ marginHorizontal: 16, minHeight: 20 }}>{statusText(useCare())}</Text>;
 }
 
 export function TodayRoot() {
@@ -135,11 +132,12 @@ export function PlantsRoot() {
   const care = useCare();
   const [query, setQuery] = useDraft('query', '');
   useSignal('clear', () => setQuery(''));
-  const plants = parsePlants(care.plants).filter((plant) => plant.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const plants = parsePlants(care.plants).filter((plant) => matchesSearch(plant, query));
   return (
     <View style={{ flex: 1 }} testID="plants-root">
       <TextInput label="Search plants" testID="plants-search" value={query} onChangeText={setQuery} style={{ margin: 16 }} />
-      <PlantRows plants={plants} open={(plant) => navigation.navigate('Plant', { id: plant.id })} />
+      {/* The native stack keeps the keyboard up across a push; the plant page opens without it (and with its tab bar). */}
+      <PlantRows plants={plants} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />
     </View>
   );
 }
@@ -381,13 +379,14 @@ export function FindPage() {
   const [query, setQuery] = useDraft('query', '');
   // W6-P13 focuses the field once, when Find opens; a restored Find keeps a keyboard the user closed closed.
   const [focusedOnce, setFocusedOnce] = useDraft('focused', false);
-  const plants = parsePlants(useCare().plants).filter((plant) => plant.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const plants = parsePlants(useCare().plants).filter((plant) => matchesSearch(plant, query));
   return (
     <View style={{ flex: 1 }}>
       <StatusLine />
       <TextInput label="Search plants" testID="find-search" value={query} onChangeText={setQuery} autoFocus={!focusedOnce}
         onFocus={() => { if (!focusedOnce) setFocusedOnce(true); }} style={{ margin: 16 }} />
-      <PlantRows plants={plants} open={(plant) => navigation.navigate('Plant', { id: plant.id })} />
+      {/* The native stack keeps the keyboard up across a push; the plant page opens without it (and with its tab bar). */}
+      <PlantRows plants={plants} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />
     </View>
   );
 }

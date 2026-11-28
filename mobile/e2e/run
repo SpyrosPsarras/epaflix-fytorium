@@ -308,7 +308,7 @@ work_state() {
   sqlite3 /tmp/work.db "SELECT workspec.state FROM workname JOIN workspec ON workspec.id = workname.work_spec_id WHERE workname.name = '$1' ORDER BY workspec.last_enqueue_time DESC LIMIT 1"
 }
 # Each dump replaces a deleted file, so a dump that returns without writing cannot pass on an older screen.
-dump() { adb shell rm -f /sdcard/w.xml; adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb shell test -s /sdcard/w.xml; }
+dump() { adb shell rm -f /sdcard/w.xml || return 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb shell test -s /sdcard/w.xml; }
 visible() { dump && adb shell cat /sdcard/w.xml | grep -q "$1"; }
 # One successful dump that has the first pattern and not the second (extended regex): a failed dump never passes.
 shows() {
@@ -519,6 +519,8 @@ w3() {
   # A Find result opens on the first tap while the keyboard is up, and the Back arrow is a 48 dp target (W6-P24).
   maestro --device emulator-5554 test e2e/maestro/tap-today.yaml >/dev/null 2>&1 || fail 'tap Today'
   flow find-open.yaml -e QUERY="$run_id" -e PLANT="$plant_name"
+  wait_for 'the keyboard closed on the plant page' sh -c "adb shell dumpsys input_method | grep -q 'mInputShown=false'"
+  shows 'text="Edit"' || fail 'the plant page is not shown after the Find result'
   density=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\)$/\1/p' | tail -n 1)
   dump || fail 'no window dump on the plant page'
   set -- $(adb shell cat /sdcard/w.xml | grep -o '<node[^>]*content-desc="Back"[^>]*>' | head -n 1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
@@ -535,7 +537,10 @@ w3() {
   ! adb shell pidof "$package" >/dev/null || fail 'process survived am kill'
   adb shell am start -W -a com.epaflix.fytorium.OPEN_HOME -n "$package/.MainActivity" >/dev/null
   wait_for 'Today selected after the notification tap' shows 'resource-id="tab-Today"[^>]*selected="true"'
-  pass 'A notification tap on a restored task opens Today'
+  # A fresh start would also show Today; the Plants draft shows the task was restored and the tap still ran.
+  maestro --device emulator-5554 test e2e/maestro/tap-plants.yaml >/dev/null 2>&1 || fail 'tap Plants'
+  wait_for 'the Plants draft after the restored notification tap' visible 'text="Back draft"'
+  pass 'A notification tap on a restored task opens Today, and the task kept its pages'
 
   # Logout cancels the 6-hour refresh.
   flow logout.yaml -e EXPECT='Plants and photos saved on this phone are removed, and this phone stops getting Fytorium notifications. You need a connection to log in again.'

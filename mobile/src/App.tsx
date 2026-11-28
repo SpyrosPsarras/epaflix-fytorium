@@ -12,6 +12,7 @@ import { REDIRECT_URI } from './session/pkce';
 import { appVersion, care, connection, drafts, navigationStore, photos, push, session } from './services';
 import { refreshInBackground } from './refresh';
 import { isOnline } from './online';
+import { openHomeSubscriber } from './push/openHome';
 import { decideRestore } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
 import { DepsProvider } from './shell/context';
@@ -54,14 +55,7 @@ function useOnline(): boolean {
 
 const clock = () => new Date().toTimeString().slice(0, 8);
 const setBackHandled = (value: boolean) => Native.setBackHandled(value);
-// Android keeps a notification tap natively until the shell takes it once, so the event only says "check now";
-// a tap that came before this subscription is taken here too.
-const subscribeOpenHome = (listener: () => void) => {
-  const take = () => { if (Native.consumeOpenHome()) listener(); };
-  if (Native.consumeOpenHome()) setTimeout(listener, 0);
-  const subscription = Native.addListener('openHome', Platform.OS === 'android' ? take : listener);
-  return () => subscription.remove();
-};
+const subscribeOpenHome = openHomeSubscriber(Native as never, Platform.OS === 'android');
 
 export default function App() {
   const scheme = useColorScheme();

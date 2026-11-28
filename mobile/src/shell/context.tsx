@@ -58,15 +58,35 @@ export function useDraft<T>(name: string, initial: T): [T, (value: T) => void] {
   return [value, (next: T) => { setValue(next); drafts.put(key, next); }];
 }
 
-export type Plant = { id: string; name: string; coverPhotoId: string | null };
+export type Plant = { id: string; name: string; scientificName: string | null; siteName: string | null; coverPhotoId: string | null };
 
 // The few plant fields the W3 pages need; the plant waves read the rest.
+// The Plants grid's search, which Find shares (W6-P13): name, scientific name or site (Kotlin PlantViews.kt:78-80).
+export function matchesSearch(plant: Plant, query: string): boolean {
+  const wanted = query.trim().toLowerCase();
+  return [plant.name, plant.scientificName, plant.siteName].some((field) => field?.toLowerCase().includes(wanted));
+}
+
+// Offline with the time of the last good read, and its day when that was not today (Kotlin Repository.connectionLine).
+export function statusText(care: { offline: boolean; serverUnavailable: boolean; lastUpdated: number | null }, now = new Date()): string {
+  if (care.serverUnavailable && !care.offline) return "Fytorium isn't responding";
+  if (!care.offline) return '';
+  if (care.lastUpdated === null) return 'Offline';
+  const at = new Date(care.lastUpdated);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, options).format(at);
+  const day = at.toDateString() === now.toDateString() ? '' : `${part({ weekday: 'short' })} ${part({ day: 'numeric' })} ${part({ month: 'short' })} `;
+  return `Offline · updated ${day}${at.toTimeString().slice(0, 5)}`;
+}
+
 export function parsePlants(json: string | null): Plant[] {
   if (!json) return [];
   try {
     const rows = JSON.parse(json);
     return Array.isArray(rows)
-      ? rows.map((row) => ({ id: String(row.id), name: String(row.display_name ?? row.nickname ?? row.canonical_name ?? 'Plant'), coverPhotoId: row.cover_photo_id ?? null }))
+      ? rows.map((row) => ({
+        id: String(row.id), name: String(row.display_name ?? row.nickname ?? row.canonical_name ?? 'Plant'),
+        scientificName: row.scientific_name ?? null, siteName: row.site_name ?? null, coverPhotoId: row.cover_photo_id ?? null,
+      }))
       : [];
   } catch {
     return [];

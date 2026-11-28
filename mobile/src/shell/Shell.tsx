@@ -122,7 +122,8 @@ export function Shell({ member, theme, initialState, onState, subscribeOpenHome 
   const syncBack = () => setBackHandled(backHandled(navigation.isReady() ? navigation.getRootState() : undefined, shell.dirty.size));
   useEffect(() => shell.watchDirty(syncBack));
   useEffect(() => () => setBackHandled(false), [setBackHandled]);
-  useEffect(() => subscribeOpenHome(() => shell.request({ kind: 'home' })));
+  // One subscription for the shell's life, so no tap lands between an unsubscribe and the next subscribe.
+  useEffect(() => subscribeOpenHome(() => shell.request({ kind: 'home' })), [shell, subscribeOpenHome]);
 
   return (
     <NavigationContainer

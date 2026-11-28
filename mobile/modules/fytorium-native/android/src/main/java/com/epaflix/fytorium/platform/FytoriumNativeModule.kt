@@ -23,13 +23,13 @@ object RestoreState {
 
     // A notification tap that reaches a running task comes through onNewIntent, possibly before React listens
     // (a killed process whose task Android restores); it waits here until the shell takes it once.
-    @Volatile private var tapped = false
+    private val tapped = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @JvmStatic fun newIntent(intent: android.content.Intent) {
-        if (intent.action == Push.OPEN_HOME) tapped = true
+        if (intent.action == Push.OPEN_HOME) tapped.set(true)
     }
 
-    fun takeTap(): Boolean = tapped.also { tapped = false }
+    fun takeTap(): Boolean = tapped.getAndSet(false)
 }
 
 // W6-P11 at targetSdk 35: with predictive back on, Android calls no onBackPressed, and React Native registers its
