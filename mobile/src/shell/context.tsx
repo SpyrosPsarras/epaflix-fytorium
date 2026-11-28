@@ -78,6 +78,16 @@ export function statusText(care: { offline: boolean; serverUnavailable: boolean;
   return `Offline · updated ${day}${at.toTimeString().slice(0, 5)}`;
 }
 
+// The server version from the last good /api/meta, for About when this process has not read it yet (Kotlin AppShell).
+export function cachedServerVersion(meta: string | null): string | null {
+  try {
+    const version = meta ? JSON.parse(meta)?.serverVersion : null;
+    return typeof version === 'string' && version.trim() ? version : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parsePlants(json: string | null): Plant[] {
   if (!json) return [];
   try {
@@ -85,7 +95,9 @@ export function parsePlants(json: string | null): Plant[] {
     return Array.isArray(rows)
       ? rows.map((row) => ({
         id: String(row.id), name: String(row.display_name ?? row.nickname ?? row.canonical_name ?? 'Plant'),
-        scientificName: row.scientific_name ?? null, siteName: row.site_name ?? null, coverPhotoId: row.cover_photo_id ?? null,
+        // Text even from a copy cached before replies were checked, so search never meets a number.
+        scientificName: row.scientific_name == null ? null : String(row.scientific_name),
+        siteName: row.site_name == null ? null : String(row.site_name), coverPhotoId: row.cover_photo_id ?? null,
       }))
       : [];
   } catch {

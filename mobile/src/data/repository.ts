@@ -50,7 +50,7 @@ const SHAPES = {
     && isObject(body.groups) && Object.values(body.groups).every(objects(isTask))
     && objects((section) => text(section.key) && text(section.label) && objects(isTask)(section.tasks))(body.sections),
   plants: objects((plant) => text(plant.id) && text(plant.display_name) && text(plant.scientific_name) && text(plant.status)
-    && optional(number)(plant.pot_size_cm)),
+    && optional(number)(plant.pot_size_cm) && optional(text)(plant.site_name) && optional(text)(plant.cover_photo_id)),
   meta: (body: unknown) => isObject(body) && validZone(body.timezone),
 };
 const isPlant = (id: string) => (body: unknown) => SHAPES.plants([body]) && (body as { id: unknown }).id === id;

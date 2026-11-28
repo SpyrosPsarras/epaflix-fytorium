@@ -9,6 +9,7 @@ function harness({ ready = true } = {}) {
   const logins: string[] = [];
   const metas: Meta[] = [];
   let release: (() => void) | null = null;
+  let logoutHeld: (() => void) | null = null;
   let wipeFails = false;
   const api = {
     request: async () => {
@@ -27,7 +28,10 @@ function harness({ ready = true } = {}) {
       if (wipeFails) throw new WipeError("Fytorium couldn't clear the last login on this phone.");
       return 'https://fytorium.test/auth/login';
     },
-    logout: async () => { loggedIn = false; },
+    logout: async () => {
+      if (logoutHeld) await new Promise<void>((resolve) => { logoutHeld = resolve; });
+      loggedIn = false;
+    },
   } as unknown as Api;
   const session = createSession({ api, appVersion: '2.0.0', loggedIn: () => loggedIn, ready: () => ready, onLoggedIn: () => undefined });
   return {
@@ -35,6 +39,8 @@ function harness({ ready = true } = {}) {
     holdLogin() { release = () => undefined; },
     failWipe(value: boolean) { wipeFails = value; },
     releaseLogin() { const done = release; release = null; done?.(); },
+    holdLogout() { logoutHeld = () => undefined; },
+    releaseLogout() { const done = logoutHeld; logoutHeld = null; done?.(); },
   };
 }
 
@@ -97,13 +103,18 @@ test('Check again offline says it needs a connection and keeps the stop', async 
   expect(h.session.get()).toMatchObject({ updateRequired: true, message: 'Checking needs a connection.' });
 });
 
-test('logout drops the stop', async () => {
+test('logout drops the stop once the session has ended, not while the logout request waits', async () => {
   const h = harness();
   h.metas.push({ status: 426, body: '' });
   h.session.start();
   await settle();
+  h.holdLogout();
   h.session.logout();
-  expect(h.session.get().updateRequired).toBe(false);
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true });
+  h.releaseLogout();
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: false, loggedIn: false });
 });
 
 test('tapping Log in while an earlier wipe cannot finish says why and opens no browser', async () => {

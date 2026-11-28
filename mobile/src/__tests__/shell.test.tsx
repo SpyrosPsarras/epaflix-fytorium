@@ -762,3 +762,26 @@ test('W6-P13: Find and the Plants search match the name, the scientific name or 
   expect(within(screen.getByTestId('plants-root')).queryByText('Synthetic thyme')).toBeNull();
   expect(within(screen.getByTestId('plants-root')).getByText('Synthetic fern')).toBeTruthy();
 });
+
+test('About shows the cached server version and keeps its scroll after Android recreated the activity', async () => {
+  const h = await setup();
+  await press(tab('More'));
+  await press(screen.getByText('About'));
+  expect(screen.getByText('Server 1.9.0')).toBeTruthy();
+  await fireEvent(screen.getByTestId('about-page'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 90 } } });
+  const saved = h.states.at(-1)!;
+  await h.view.unmount();
+  const restored = await render(h.tree(saved));
+  expect(screen.getByTestId('about-page').props.contentOffset).toEqual({ x: 0, y: 90 });
+  expect(screen.getByText('Server 1.9.0')).toBeTruthy();
+  await restored.unmount();
+});
+
+test('the shell subscribes to notification taps once for its life', async () => {
+  const h = await setup();
+  await press(tab('Plants'));
+  await press(tab('More'));
+  await act(async () => { await h.care.refresh(); });
+  await press(tab('Today'));
+  expect(h.subscriptions()).toBe(1);
+});

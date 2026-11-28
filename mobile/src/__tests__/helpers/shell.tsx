@@ -31,7 +31,7 @@ export async function setup(member: Member = owner) {
         '/api/plants': JSON.stringify(plants),
         ...Object.fromEntries(plants.map((plant) => [`/api/plants/${plant.id}`, JSON.stringify(plant)])),
         '/api/tasks': JSON.stringify({ today: '2026-11-27', view: 'today', settings: { sort: 'task', filter: 'all', show_completed: false }, groups: {}, sections: [] }),
-        '/api/meta': JSON.stringify({ timezone: 'Europe/Athens' }),
+        '/api/meta': JSON.stringify({ timezone: 'Europe/Athens', serverVersion: '1.9.0' }),
       };
       if (failing.has(path)) return { status: 503, headers: {}, body: '' };
       return { status: body[path] !== undefined ? 200 : 404, headers: {}, body: body[path] ?? '{}' };
@@ -52,7 +52,8 @@ export async function setup(member: Member = owner) {
   const logout = jest.fn();
   const deps = { care, photos, drafts, appVersion: '2.0.0', serverVersion: null, online: true, busy: false, logout, copyDiagnostics: jest.fn(), moveTaskToBack: () => { moved += 1; },
     setBackHandled: (value: boolean) => { handlesBack = value; } };
-  const subscribeOpenHome = (listener: () => void) => { homes.add(listener); return () => { homes.delete(listener); }; };
+  let subscriptions = 0;
+  const subscribeOpenHome = (listener: () => void) => { subscriptions += 1; homes.add(listener); return () => { homes.delete(listener); }; };
   function Host({ initialState }: { initialState?: NavigationState }) {
     const state = useSyncExternalStore(care.subscribe, care.get);
     return (
@@ -73,7 +74,7 @@ export async function setup(member: Member = owner) {
   );
   const view = await render(tree());
   return {
-    view, db, drafts, states, tree, logout, moved: () => moved, handlesBack: () => handlesBack,
+    view, db, drafts, states, tree, logout, moved: () => moved, handlesBack: () => handlesBack, subscriptions: () => subscriptions,
     addPlant: (id: string, name: string) => { plants = [...plants, plantRow(id, name)]; },
     renamePlant: (id: string, name: string, cover: string | null = null) => { plants = plants.map((plant) => (plant.id === id ? plantRow(id, name, cover) : plant)); },
     fail: (path: string, on: boolean) => { if (on) failing.add(path); else failing.delete(path); },

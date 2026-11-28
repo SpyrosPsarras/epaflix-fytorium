@@ -537,6 +537,7 @@ w3() {
   ! adb shell pidof "$package" >/dev/null || fail 'process survived am kill'
   adb shell am start -W -a com.epaflix.fytorium.OPEN_HOME -n "$package/.MainActivity" >/dev/null
   wait_for 'Today selected after the notification tap' shows 'resource-id="tab-Today"[^>]*selected="true"'
+  wait_for "Today's root after the notification tap" shows 'resource-id="today-root"' 'resource-id="plant-[0-9a-f]{8}-'
   # A fresh start would also show Today; the Plants draft shows the task was restored and the tap still ran.
   maestro --device emulator-5554 test e2e/maestro/tap-plants.yaml >/dev/null 2>&1 || fail 'tap Plants'
   wait_for 'the Plants draft after the restored notification tap' visible 'text="Back draft"'

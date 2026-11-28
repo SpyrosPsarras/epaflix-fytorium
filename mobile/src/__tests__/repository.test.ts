@@ -5,6 +5,7 @@ import { createRepository } from '../data/repository';
 import { PhotoCache, type Disk } from '../data/photos';
 import { Drafts } from '../data/drafts';
 import { nodeDb } from './helpers/nodeDb';
+import { matchesSearch, parsePlants } from '../shell/context';
 
 const identity = (id: string, role: string) => JSON.stringify({ member: { id, role, display_name: 'Synthetic' }, household: { id: 'h1' } });
 const task = { status: 'due', dueOn: '2026-11-27', intervalDays: 7, basedOn: [{ input: 'species', source: 'synthetic', adjustment: 'none' }] };
@@ -389,4 +390,16 @@ test('a full refresh and a list-only read answer the status line in request orde
     await first;
     expect({ older, newer, shown: h.repository.get().serverUnavailable }).toEqual({ older, newer, shown });
   }
+});
+
+test('a plant row whose site is not text keeps the last good list, and search still works on it', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.route('/api/plants', () => ({ body: JSON.stringify([{ ...plantRow('p1', 'Synthetic fern'), site_name: 42 }]) }));
+  await h.repository.refreshPlants();
+  expect(h.repository.get()).toMatchObject({ plants: PLANTS, serverUnavailable: true });
+  const [kept] = parsePlants(h.repository.get().plants);
+  expect(matchesSearch(kept, 'nothing like it')).toBe(false);
+  const [older] = parsePlants(JSON.stringify([{ ...plantRow('p1', 'Synthetic fern'), site_name: 42 }]));
+  expect(matchesSearch(older, '42')).toBe(true);
 });

@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { Appbar, Button, List, Text, TextInput, useTheme } from 'react-native-paper';
 import { AboutPage } from '../screens/AboutPage';
 import { LogoutDialog } from '../screens/LogoutDialog';
-import { matchesSearch, parsePlants, statusText, useCare, useDeps, useDraft, useTabShown, type Plant } from './context';
+import { cachedServerVersion, matchesSearch, parsePlants, statusText, useCare, useDeps, useDraft, useTabShown, type Plant } from './context';
 import { LeaveGuard, QuestionDialog, useShell, type Hidden } from './guards';
 import { navigation as root, rootToTop, stackOf } from './actions';
 import type { RootParams, StackParams } from './routes';
@@ -223,9 +223,10 @@ export function MoreRoot() {
 
 export function AboutRoute() {
   const deps = useDeps();
+  const care = useCare();
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <AboutPage appVersion={deps.appVersion} serverVersion={deps.serverVersion} onCopyDiagnostics={deps.copyDiagnostics} />
+    <ScrollView contentContainerStyle={{ padding: 16 }} testID="about-page" {...useSavedScroll()}>
+      <AboutPage appVersion={deps.appVersion} serverVersion={deps.serverVersion ?? cachedServerVersion(care.meta)} onCopyDiagnostics={deps.copyDiagnostics} />
     </ScrollView>
   );
 }

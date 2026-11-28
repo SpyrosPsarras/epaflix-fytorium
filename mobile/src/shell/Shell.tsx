@@ -111,7 +111,11 @@ export function Shell({ member, theme, initialState, onState, subscribeOpenHome 
   useEffect(() => {
     shell.setExecutor(
       (intent) => {
-        if (intent.kind !== 'run' && !navigation.isReady()) return;
+        // Not ready yet (just mounted, or being torn down): a notification tap waits saved for the ready shell.
+        if (intent.kind !== 'run' && !navigation.isReady()) {
+          if (intent.kind === 'home') drafts.put(homeHeld, true);
+          return;
+        }
         if (intent.kind === 'home') drafts.remove(homeHeld);
         run(intent);
       },

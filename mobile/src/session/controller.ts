@@ -121,9 +121,8 @@ export function createSession(deps: Deps) {
       set({ message: "Couldn't open login. Install a browser and try again." });
     },
     handleRedirect,
-    // The stop goes with the session.
+    // The stop goes with the session, and only once it has ended: until then it keeps the cached pages covered.
     logout() {
-      set({ updateRequired: false });
       work(async () => {
         await deps.api.logout();
         set({ updateRequired: false });

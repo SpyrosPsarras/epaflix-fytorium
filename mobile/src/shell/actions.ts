@@ -6,10 +6,12 @@ export function stackOf(tab: string) {
   return navigation.getRootState()?.routes.find((route) => route.name === tab)?.state;
 }
 
-// A reselect (W6-P6) or a notification tap (W6-P16) closes the pages over a root; their questions ask first.
+// A reselect (W6-P6) or a notification tap (W6-P16) closes the pages over the shown tab's root; their questions
+// ask first. The action goes to the focused stack rather than to a saved key, which a restored stack replaces.
 export function popToRoot(tab: string) {
-  const stack = stackOf(tab);
-  if (stack && (stack.routes?.length ?? 0) > 1) navigation.dispatch({ ...StackActions.popToTop(), target: stack.key });
+  const state = navigation.getRootState();
+  if (state?.routes[state.index]?.name !== tab) return;
+  if ((stackOf(tab)?.routes?.length ?? 0) > 1) navigation.dispatch(StackActions.popToTop());
 }
 
 // Saved states bring signals back from earlier processes, so a new one must not repeat any of them.
