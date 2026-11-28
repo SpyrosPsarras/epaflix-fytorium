@@ -403,3 +403,15 @@ test('a plant row whose site is not text keeps the last good list, and search st
   const [older] = parsePlants(JSON.stringify([{ ...plantRow('p1', 'Synthetic fern'), site_name: 42 }]));
   expect(matchesSearch(older, '42')).toBe(true);
 });
+
+test('a plant or cover id the plant page and photo cache cannot read keeps the last good list; older rows drop them', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  for (const bad of [{ ...plantRow('p1', 'Synthetic fern'), id: 'plant 1' }, { ...plantRow('p1', 'Synthetic fern'), cover_photo_id: 'photo 1' }]) {
+    h.route('/api/plants', () => ({ body: JSON.stringify([bad]) }));
+    await h.repository.refreshPlants();
+    expect(h.repository.get()).toMatchObject({ plants: PLANTS, serverUnavailable: true });
+  }
+  const older = parsePlants(JSON.stringify([{ ...plantRow('p1', 'A'), id: 'plant 1' }, { ...plantRow('p2', 'B'), cover_photo_id: 'photo 1' }]));
+  expect(older.map((plant) => [plant.id, plant.coverPhotoId])).toEqual([['p2', null]]);
+});

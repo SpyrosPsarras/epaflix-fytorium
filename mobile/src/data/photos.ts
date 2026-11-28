@@ -13,7 +13,7 @@ export type Disk = {
 
 const CAP_BYTES = 50 * 1024 * 1024;
 const ENTRY_BYTES = 1024 * 1024;
-const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+export const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 const decodedSize = (base64: string) => Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
 
 // N2: only thumb and display copies reach disk, 1 MiB each, 50 MiB in all, least recently used first out; originals never.

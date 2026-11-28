@@ -5,6 +5,11 @@ appId: com.android.chrome
 - extendedWaitUntil:
     visible: "Mock OAuth2 Server Sign-in"
     timeout: 120000
+# The field takes focus a moment after the page shows.
+- extendedWaitUntil:
+    visible:
+      focused: true
+    timeout: 15000
 - tapOn:
     focused: true
 - inputText: ${SUBJECT}

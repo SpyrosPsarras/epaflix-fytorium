@@ -1,6 +1,7 @@
 import type { Api } from '../api/client';
 import { NetworkError } from '../api/client';
 import { CareCache, parseMember, sameMember, type Member } from './cache';
+import { SAFE_ID } from './photos';
 
 export type CareState = {
   member: Member | null;
@@ -27,6 +28,8 @@ class BadReply extends Error {}
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => typeof value === 'string';
+// Ids the plant page and the photo cache can read (`SAFE_ID`); a list must not hold one they would refuse.
+const safeId = (value: unknown) => typeof value === 'string' && SAFE_ID.test(value);
 const absent = (value: unknown) => value === null || value === undefined;
 const optional = (check: (value: unknown) => boolean) => (value: unknown) => absent(value) || check(value);
 const number = (value: unknown) => typeof value === 'number';
@@ -38,7 +41,8 @@ function validZone(zone: unknown): boolean {
 }
 
 // The fields Kotlin's parsers require before a reply is saved (CareModels.kt parseEvent, parseTask, parseTaskList,
-// parsePlant, parseTimezone); the pages parse the rest when they arrive.
+// parsePlant, parseTimezone), as text where Kotlin would coerce a number to text; ids also have to be ones the
+// plant page and photo cache can read. The pages parse the rest when they arrive.
 const isEvent = (event: Record<string, unknown>) => text(event.id) && text(event.plant_id) && text(event.kind) && text(event.occurred_on)
   && typeof event.can_undo === 'boolean' && optional(number)(event.batch_plant_count) && optional(number)(event.batch_event_count);
 const isTask = (task: Record<string, unknown>) => text(task.status) && optional(number)(task.intervalDays)
@@ -49,8 +53,8 @@ const SHAPES = {
     && isObject(body.settings) && text(body.settings.sort) && text(body.settings.filter) && typeof body.settings.show_completed === 'boolean'
     && isObject(body.groups) && Object.values(body.groups).every(objects(isTask))
     && objects((section) => text(section.key) && text(section.label) && objects(isTask)(section.tasks))(body.sections),
-  plants: objects((plant) => text(plant.id) && text(plant.display_name) && text(plant.scientific_name) && text(plant.status)
-    && optional(number)(plant.pot_size_cm) && optional(text)(plant.site_name) && optional(text)(plant.cover_photo_id)),
+  plants: objects((plant) => safeId(plant.id) && text(plant.display_name) && text(plant.scientific_name) && text(plant.status)
+    && optional(number)(plant.pot_size_cm) && optional(text)(plant.site_name) && optional(safeId)(plant.cover_photo_id)),
   meta: (body: unknown) => isObject(body) && validZone(body.timezone),
 };
 const isPlant = (id: string) => (body: unknown) => SHAPES.plants([body]) && (body as { id: unknown }).id === id;
@@ -229,7 +233,7 @@ export function createRepository(deps: Deps) {
     },
     // A plant page's read, kept per member so it shows offline.
     async plant(id: string): Promise<{ json: string; refreshedAt: number } | null> {
-      if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('Invalid plant');
+      if (!SAFE_ID.test(id)) throw new Error('Invalid plant');
       const member = state.member;
       if (!member) return null;
       const epoch = generation;

@@ -24,10 +24,13 @@ export async function setup(member: Member = owner) {
   let identity = member;
   let plants = [plantRow('p1', 'Synthetic fern'), plantRow('p2', 'Synthetic thyme')];
   const failing = new Set<string>();
+  let displayName: unknown = 'Synthetic member';
+  const coverFails = new Set<string>();
+  let coverLoads = 0;
   const api = {
     request: async (path: string): Promise<RawResponse> => {
       const body: Record<string, string> = {
-        '/api/me': JSON.stringify({ member: { ...identity, display_name: 'Synthetic member' } }),
+        '/api/me': JSON.stringify({ member: { ...identity, display_name: displayName } }),
         '/api/plants': JSON.stringify(plants),
         ...Object.fromEntries(plants.map((plant) => [`/api/plants/${plant.id}`, JSON.stringify(plant)])),
         '/api/tasks': JSON.stringify({ today: '2026-11-27', view: 'today', settings: { sort: 'task', filter: 'all', show_completed: false }, groups: {}, sections: [] }),
@@ -44,7 +47,9 @@ export async function setup(member: Member = owner) {
   const care = createRepository({ api: api as never, cache, online: () => true, onMemberChanged: () => drafts.wipe() });
   await care.refresh();
   // Every cover loads as a file named after its id, so a test can see which cover shows.
-  const photos = { load: async (_member: Member, id: string) => `file:///photos/${id}.jpg` } as unknown as PhotoCache;
+  const photos = {
+    load: async (_member: Member, id: string) => { coverLoads += 1; return coverFails.has(id) ? null : `file:///photos/${id}.jpg`; },
+  } as unknown as PhotoCache;
   const states: (NavigationState | undefined)[] = [];
   const homes = new Set<() => void>();
   let shell: ReturnType<typeof useShell> | null = null;
@@ -78,6 +83,9 @@ export async function setup(member: Member = owner) {
     addPlant: (id: string, name: string) => { plants = [...plants, plantRow(id, name)]; },
     renamePlant: (id: string, name: string, cover: string | null = null) => { plants = plants.map((plant) => (plant.id === id ? plantRow(id, name, cover) : plant)); },
     fail: (path: string, on: boolean) => { if (on) failing.add(path); else failing.delete(path); },
+    failCover: (id: string, on: boolean) => { if (on) coverFails.add(id); else coverFails.delete(id); },
+    coverLoads: () => coverLoads,
+    setDisplayName: (value: unknown) => { displayName = value; },
     care,
     shell: () => shell!,
     openHome: () => act(() => homes.forEach((listener) => listener())),

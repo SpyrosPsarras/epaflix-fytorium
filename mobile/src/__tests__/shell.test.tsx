@@ -785,3 +785,67 @@ test('the shell subscribes to notification taps once for its life', async () => 
   await press(tab('Today'));
   expect(h.subscriptions()).toBe(1);
 });
+
+test('W6-P13: a new search starts Find at the top; Back from a plant keeps the place for the same search', async () => {
+  await setup();
+  await press(within(screen.getByTestId('today-root')).getByText('Find a plant'));
+  const rows = () => screen.getAllByTestId('plant-rows').at(-1)!;
+  await fireEvent.changeText(screen.getByTestId('find-search'), 'synthetic');
+  await fireEvent(rows(), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 150 } } });
+  await press(screen.getAllByText('Synthetic fern').at(-1)!);
+  await systemBack();
+  expect(rows().props.contentOffset).toEqual({ x: 0, y: 150 });
+  await fireEvent.changeText(screen.getByTestId('find-search'), 'synthetic t');
+  expect(rows().props.contentOffset).toEqual({ x: 0, y: 0 });
+});
+
+test('W6-P22, W6-A2: a cover that failed loads when the page is shown again, and a hidden page loads none', async () => {
+  const h = await setup();
+  h.renamePlant('p1', 'Synthetic fern', 'c1');
+  h.failCover('c1', true);
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.queryByTestId('cover')).toBeNull();
+  await press(tab('More'));
+  const loads = h.coverLoads();
+  await act(async () => { await h.care.refresh(); await h.care.refreshPlants(); });
+  expect(h.coverLoads()).toBe(loads);
+  h.failCover('c1', false);
+  await press(tab('Today'));
+  expect(await screen.findByText('file:///photos/c1.jpg')).toBeTruthy();
+});
+
+test('More shows the role when the cached member name is not text', async () => {
+  const h = await setup();
+  h.setDisplayName({ given: 'Synthetic' });
+  await act(async () => { await h.care.refresh(); });
+  await press(tab('More'));
+  expect(within(screen.getByTestId('more-root')).getByText('Owner')).toBeTruthy();
+});
+
+test('W6-P16: a notification tap on a restored Today with pages over its root closes them', async () => {
+  const h = await setup();
+  await press(within(screen.getByTestId('today-root')).getByText('Find a plant'));
+  await press(screen.getAllByText('Synthetic fern').at(-1)!);
+  await press(tab('More'));
+  const saved = h.states.at(-1)!;
+  await h.view.unmount();
+  const restored = await render(h.tree(saved));
+  await h.openHome();
+  expect(selected('Today')).toBe(true);
+  expect(screen.getByTestId('today-root')).toBeTruthy();
+  expect(screen.queryByTestId('plant-p1')).toBeNull();
+  expect(screen.queryByTestId('find-search')).toBeNull();
+  await restored.unmount();
+});
+
+test('W6-P21: a reselect held for a save shows that tab if the user left it meanwhile', async () => {
+  const h = await setup();
+  await press(tab('Plants'));
+  await act(async () => h.shell().setSaving('plants', true));
+  await press(tab('Plants'));
+  await systemBack();
+  expect(selected('Today')).toBe(true);
+  await act(async () => h.shell().setSaving('plants', false));
+  expect(selected('Plants')).toBe(true);
+});

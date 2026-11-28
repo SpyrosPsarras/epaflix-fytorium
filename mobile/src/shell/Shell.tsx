@@ -74,6 +74,11 @@ export type ShellProps = {
   subscribeOpenHome(listener: () => void): () => void;
 };
 
+const shownTab = () => {
+  const state = navigation.getRootState();
+  return state?.routes[state.index]?.name;
+};
+
 // W6-P21: the shell carries out what was asked for, at once or when the last save ends; a second request replaces the first.
 function run(intent: Intent) {
   if (intent.kind === 'run') { intent.run(); return; }
@@ -81,7 +86,8 @@ function run(intent: Intent) {
   if (intent.kind === 'home') {
     navigation.dispatch(CommonActions.navigate('Today'));
     popToRoot('Today');
-  } else if (intent.reselect) {
+  } else if (intent.reselect && shownTab() === intent.tab) {
+    // Still the shown tab when the save ended: a reselect. Otherwise the tap shows that tab (Kotlin tabTap).
     reselect(intent.tab);
   } else {
     navigation.dispatch(CommonActions.navigate(intent.tab));

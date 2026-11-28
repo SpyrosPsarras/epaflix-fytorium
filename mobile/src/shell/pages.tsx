@@ -41,9 +41,18 @@ type Scrollable = { scrollToOffset?(options: { offset: number; animated: boolean
 
 // W6-P4: a list keeps its place while its page is in a stack, across process death and activity recreation.
 // W6-P6: a reselect at its root scrolls it to the top and saves that, since a scroll made in code sends no drag event.
-function useSavedScroll() {
+// A search list starts at the top when its query changes, as Kotlin's grid does; the same query keeps its place
+// (Back from a plant, or a restore).
+function useSavedScroll(query?: string) {
   const [offset, setOffset] = useDraft('scroll', 0);
+  const [scrolledFor, setScrolledFor] = useDraft('scrollQuery', query ?? '');
   const ref = useRef<Scrollable>(null);
+  useEffect(() => {
+    if (query === undefined || query === scrolledFor) return;
+    setScrolledFor(query);
+    ref.current?.scrollToOffset?.({ offset: 0, animated: false });
+    setOffset(0);
+  });
   useSignal('top', () => {
     if (ref.current?.scrollToOffset) ref.current.scrollToOffset({ offset: 0, animated: true });
     else ref.current?.scrollTo?.({ y: 0, animated: true });
@@ -66,13 +75,13 @@ function useReadOnShow(read: 'all' | 'plants', onEntry: boolean) {
   }, [care, read, onEntry]));
 }
 
-function PlantRows({ plants, open, header, read = 'plants', onEntry = true }: {
-  plants: Plant[]; open(plant: Plant): void; header?: React.ReactElement; read?: 'all' | 'plants'; onEntry?: boolean;
+function PlantRows({ plants, open, header, read = 'plants', onEntry = true, query }: {
+  plants: Plant[]; open(plant: Plant): void; header?: React.ReactElement; read?: 'all' | 'plants'; onEntry?: boolean; query?: string;
 }) {
   useReadOnShow(read, onEntry);
   return (
     <FlatList
-      data={plants} keyExtractor={(plant) => plant.id} ListHeaderComponent={header} testID="plant-rows" {...useSavedScroll()}
+      data={plants} keyExtractor={(plant) => plant.id} ListHeaderComponent={header} testID="plant-rows" {...useSavedScroll(query?.trim().toLowerCase())}
       // Find opens with the keyboard up; the first tap on a result opens it instead of only closing the keyboard.
       keyboardShouldPersistTaps="handled"
       renderItem={({ item }) => (
@@ -137,7 +146,7 @@ export function PlantsRoot() {
     <View style={{ flex: 1 }} testID="plants-root">
       <TextInput label="Search plants" testID="plants-search" value={query} onChangeText={setQuery} style={{ margin: 16 }} />
       {/* The native stack keeps the keyboard up across a push; the plant page opens without it (and with its tab bar). */}
-      <PlantRows plants={plants} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />
+      <PlantRows plants={plants} query={query} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />
     </View>
   );
 }
@@ -176,7 +185,10 @@ export function MoreRoot() {
     if (!next) deps.logout();
   };
   let name: string | null = null;
-  try { name = care.identity ? JSON.parse(care.identity)?.member?.display_name ?? null : null; } catch { name = null; }
+  try {
+    const shown = care.identity ? JSON.parse(care.identity)?.member?.display_name : null;
+    name = typeof shown === 'string' ? shown : null;
+  } catch { name = null; }
   const rows: MoreRow[] = role === 'sitter'
     ? [{ route: 'Notifications', title: 'Notifications', description: 'Reminders, alerts and devices' }]
     : role ? [
@@ -239,25 +251,26 @@ export function PlantPage() {
   const { colors } = useTheme();
   const [plant, setPlant] = useState<Plant | null>(() => parsePlants(care.plants).find((row) => row.id === route.params.id) ?? null);
   const [cover, setCover] = useState<{ id: string; uri: string | null } | null>(null);
-  // W6-P22: the plant reads each time its page is shown, and while shown when the app comes back to the
-  // foreground or online, so a change made elsewhere shows.
+  // W6-P22: the plant and its cover read each time the page is shown, and while shown when the app comes back to
+  // the foreground or online, so a change made elsewhere shows and a cover that failed loads again. A hidden page
+  // reads nothing (W6-A2).
   useFocusEffect(useCallback(() => {
     let current = true;
-    const read = () => void deps.care.plant(route.params.id).then((row) => {
+    const read = () => void deps.care.plant(route.params.id).then(async (row) => {
       if (!current || !row) return;
       const [fresh] = parsePlants(`[${row.json}]`);
+      if (!fresh) return;
       setPlant(fresh);
-    });
+      const member = deps.care.get().member;
+      const id = fresh.coverPhotoId;
+      if (!id || !member) return;
+      const uri = await deps.photos.load(member, id, 'display');
+      if (current) setCover({ id, uri });
+    }).catch(() => undefined);
     read();
     const stop = deps.care.onReturn(read);
     return () => { current = false; stop(); };
-  }, [deps.care, route.params.id]));
-  useEffect(() => {
-    let current = true;
-    const id = plant?.coverPhotoId;
-    if (id && care.member) void deps.photos.load(care.member, id, 'display').then((uri) => { if (current) setCover({ id, uri }); });
-    return () => { current = false; };
-  }, [deps.photos, care.member, plant?.coverPhotoId]);
+  }, [deps.care, deps.photos, route.params.id]));
   // Only the current cover shows; a cover removed elsewhere goes with the read that drops it.
   const coverUri = cover && cover.id === plant?.coverPhotoId ? cover.uri : null;
   useEffect(() => { navigation.setOptions({ title: plant?.name ?? 'Plant' }); }, [navigation, plant?.name]);
@@ -387,7 +400,7 @@ export function FindPage() {
       <TextInput label="Search plants" testID="find-search" value={query} onChangeText={setQuery} autoFocus={!focusedOnce}
         onFocus={() => { if (!focusedOnce) setFocusedOnce(true); }} style={{ margin: 16 }} />
       {/* The native stack keeps the keyboard up across a push; the plant page opens without it (and with its tab bar). */}
-      <PlantRows plants={plants} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />
+      <PlantRows plants={plants} query={query} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />
     </View>
   );
 }
