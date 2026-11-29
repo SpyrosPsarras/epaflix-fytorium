@@ -1,3 +1,10 @@
+type Transport = (options: { method: string; url: string; headers: Record<string, string> }) => Promise<unknown>;
+
+// The probe request: one plain GET /api/meta through the native transport, with no token and so no token refresh,
+// so its first HTTP answer, a 401 included, is what counts.
+export const metaProbe = (transport: Transport, serverUrl: string, appVersion: string) => () =>
+  transport({ method: 'GET', url: `${serverUrl}/api/meta`, headers: { 'X-App-Version': appVersion, Accept: 'application/json' } });
+
 // One online value for the UI, the repository and the photo cache. NetInfo reports it; on iOS a foreground while
 // marked offline also asks Fytorium once, since NetInfo can miss a reconnect while the app is suspended. Any HTTP
 // answer, even an error status, proves the network is back; what the answer means is for the refresh to say.

@@ -56,10 +56,24 @@ export class PhotoCache {
 
   load(member: Member, photoId: string, variant: Variant = 'thumb'): Promise<string | null> {
     if (!SAFE_ID.test(photoId) || (variant !== 'thumb' && variant !== 'display')) return Promise.reject(new Error('Invalid photo'));
-    const shared = `${this.generation}|${memberKey(member)}/${photoId}/${variant}`;
+    const generation = this.generation;
+    const pending = this.loading.get(this.sharedKey(member, photoId, variant));
+    if (!pending) return this.share(member, photoId, variant);
+    // Callers that joined a load which then failed (a timeout from before a reconnect) share one more load, and
+    // only in the cache generation they joined in: a wipe meanwhile ends them with nothing.
+    const again = () => (this.generation === generation ? this.share(member, photoId, variant) : null);
+    return pending.then((uri) => uri ?? again(), again);
+  }
+
+  private sharedKey(member: Member, photoId: string, variant: Variant) {
+    return `${this.generation}|${memberKey(member)}/${photoId}/${variant}`;
+  }
+
+  // The load in flight for this photo, or a new one; it never retries.
+  private share(member: Member, photoId: string, variant: Variant): Promise<string | null> {
+    const shared = this.sharedKey(member, photoId, variant);
     const pending = this.loading.get(shared);
-    // A caller that joins a load which then fails (a timeout from before a reconnect) asks once more on its own.
-    if (pending) return pending.then((uri) => uri ?? this.load(member, photoId, variant), () => this.load(member, photoId, variant));
+    if (pending) return pending;
     const started = this.loadOnce(member, photoId, variant).finally(() => this.loading.delete(shared));
     this.loading.set(shared, started);
     return started;

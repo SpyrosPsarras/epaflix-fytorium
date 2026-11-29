@@ -578,3 +578,52 @@ test('a caller that joined a photo load which then failed asks once more on its 
   expect(await joined).toBe('file:///cache/photos/m1.owner/a.display.jpg');
   expect(s.seen.filter((path) => path === '/api/photos/a/display')).toHaveLength(2);
 });
+
+test('callers that join a failing photo load share one retry: five callers make at most two requests', async () => {
+  const db = nodeDb();
+  const { disk } = memoryDisk();
+  const s = server();
+  let release!: () => void;
+  let first = true;
+  s.route('/api/photos/a/display', () => {
+    if (!first) return { status: 503 };
+    first = false;
+    return new Promise((resolve) => { release = () => resolve({ status: 503 }); });
+  });
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  const loads = Array.from({ length: 5 }, () => photos.load(owner, 'a', 'display'));
+  await new Promise((resolve) => setImmediate(resolve));
+  release();
+  expect(await Promise.all(loads)).toEqual([null, null, null, null, null]);
+  expect(s.seen.filter((path) => path === '/api/photos/a/display')).toHaveLength(2);
+});
+
+test('a caller that joined a photo load before a wipe does not retry into the new session', async () => {
+  const db = nodeDb();
+  const { disk, files } = memoryDisk();
+  const s = server();
+  let release!: () => void;
+  s.route('/api/photos/a/display', () => new Promise((resolve) => { release = () => resolve({ status: 503 }); }));
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  const started = photos.load(owner, 'a', 'display');
+  const joined = photos.load(owner, 'a', 'display');
+  await new Promise((resolve) => setImmediate(resolve));
+  photos.wipe();
+  release();
+  expect(await started).toBeNull();
+  expect(await joined).toBeNull();
+  expect(s.seen.filter((path) => path === '/api/photos/a/display')).toHaveLength(1);
+  expect(files.size).toBe(0);
+});
+
+test('a joining refresh waits for the one running and asks for no second pass', async () => {
+  const h = setup();
+  let release!: (reply: Partial<RawResponse>) => void;
+  h.route('/api/me', () => new Promise((resolve) => { release = resolve; }));
+  const running = h.repository.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  const joined = h.repository.refresh(true);
+  release({ body: identity('m1', 'owner') });
+  await Promise.all([running, joined]);
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(1);
+});

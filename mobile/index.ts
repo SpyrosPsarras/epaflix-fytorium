@@ -15,7 +15,7 @@ if (Platform.OS === 'ios') {
   TaskManager.defineTask(BACKGROUND_TASK, async () => {
     // A wake in a process that missed a reconnect while suspended still sees Offline; ask Fytorium first.
     await connection.probe();
-    await refreshInBackground();
+    await refreshInBackground({ join: true });
     return BackgroundTask.BackgroundTaskResult.Success;
   });
 }

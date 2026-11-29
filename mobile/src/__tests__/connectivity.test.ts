@@ -1,4 +1,4 @@
-import { createConnectivity } from '../connectivity';
+import { createConnectivity, metaProbe } from '../connectivity';
 
 function setup(answer: () => Promise<unknown>) {
   const events: string[] = [];
@@ -50,4 +50,13 @@ test('a probe that gets no answer stays offline, and a probe while online asks n
   await h.connection.probe();
   expect(h.connection.online()).toBe(false);
   expect(h.events).toEqual(['lost']);
+});
+
+test('the probe is one plain GET /api/meta through the transport, with no token and no token exchange', async () => {
+  const transport = jest.fn(async () => ({ status: 401, headers: {}, body: '' }));
+  await metaProbe(transport, 'https://fytorium.test', '2.0.0')();
+  expect(transport).toHaveBeenCalledTimes(1);
+  expect(transport).toHaveBeenCalledWith({
+    method: 'GET', url: 'https://fytorium.test/api/meta', headers: { 'X-App-Version': '2.0.0', Accept: 'application/json' },
+  });
 });

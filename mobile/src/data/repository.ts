@@ -217,8 +217,10 @@ export function createRepository(deps: Deps) {
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     restore: loadCached,
     // One refresh at a time; a request during a refresh runs once more after it, so the last answer is the newest.
-    refresh(): Promise<void> {
-      if (running) { again = true; return running; }
+    // `join` waits for a refresh already running instead of asking for one more after it (an iOS background wake
+    // whose probe just started one has no time for two).
+    refresh(join = false): Promise<void> {
+      if (running) { if (!join) again = true; return running; }
       running = (async () => {
         do { again = false; await refreshOnce(); } while (again);
       })().finally(() => { running = null; });

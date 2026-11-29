@@ -6,7 +6,7 @@ import { getLocales } from 'expo-localization';
 import Native from '../modules/fytorium-native';
 import { createApi } from './api/client';
 import { Credentials } from './session/credentials';
-import { createConnectivity } from './connectivity';
+import { createConnectivity, metaProbe } from './connectivity';
 import { createSession } from './session/controller';
 import { createPushRegistration } from './push/registration';
 import { pushTokens } from './push/tokens';
@@ -73,8 +73,7 @@ export const push = createPushRegistration({
 // One online value; NetInfo reports it (App), and an iOS foreground can probe Fytorium. A reconnect pushes the
 // token, refreshes and lets a shown page read again.
 export const connection = createConnectivity({
-  // One plain request, no token and no token refresh: its first answer, a 401 included, proves the network.
-  request: () => Native.request({ method: 'GET', url: serverUrl + '/api/meta', headers: { 'X-App-Version': appVersion, Accept: 'application/json' } }),
+  request: metaProbe(Native.request, serverUrl, appVersion),
   onBack: () => {
     void push.sync();
     if (credentials.tokens()) void care.refresh();
