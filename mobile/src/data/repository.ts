@@ -178,16 +178,20 @@ export function createRepository(deps: Deps) {
       // The plant list's own outcome is ordered with the list-only reads; the task lists and meta fail as before.
       const ticket = ++listReads;
       const settle = (reply: Promise<string>) => reply.then((json) => ({ json }), (error: unknown) => ({ error }));
+      // A good /api/meta is saved when it answers, with that time, even if the task lists then fail, so About
+      // shows the version last read (W5a-P10) and can tell it from the update check's.
+      const metaSaved = read('/api/meta').then((json) => {
+        if (epoch === generation && readable(json, SHAPES.meta)) {
+          deps.cache.save(member, { meta: json }, now());
+          loadCached();
+        }
+        return json;
+      });
       const [todayRead, upcomingRead, listed, metaRead] = await Promise.all([
         settle(read('/api/tasks', { view: 'today' })), settle(read('/api/tasks', { view: 'upcoming' })),
-        readPlantList(ticket).then((list) => ({ list }), (error: unknown) => ({ error })), settle(read('/api/meta')),
+        readPlantList(ticket).then((list) => ({ list }), (error: unknown) => ({ error })), settle(metaSaved),
       ]);
       if (epoch !== generation) return;
-      // A good /api/meta is kept even if the task lists failed, so About shows the version last read (W5a-P10).
-      if ('json' in metaRead && readable(metaRead.json, SHAPES.meta)) {
-        deps.cache.save(member, { meta: metaRead.json }, now());
-        loadCached();
-      }
       for (const result of [todayRead, upcomingRead, metaRead]) if ('error' in result) throw result.error;
       const [today, upcoming, meta] = [todayRead, upcomingRead, metaRead].map((result) => (result as { json: string }).json);
       checked(today, SHAPES.tasks); checked(upcoming, SHAPES.tasks); checked(meta, SHAPES.meta);
@@ -195,7 +199,7 @@ export function createRepository(deps: Deps) {
         if (newestStatus(ticket)) failed(listed.error, epoch);
         return;
       }
-      deps.cache.save(member, { today, upcoming, meta, ...plantsToSave(listed.list) }, now());
+      deps.cache.save(member, { today, upcoming, ...plantsToSave(listed.list) }, now());
       const newest = newestStatus(ticket);
       loadCached();
       // The data is new, but a connection lost while it was on its way still shows as Offline; a newer list

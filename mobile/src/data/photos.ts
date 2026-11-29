@@ -6,7 +6,8 @@ export type Variant = 'thumb' | 'display';
 // Files under one folder per member and role; the app uses expo-file-system, Jest a map.
 export type Disk = {
   uri(folder: string, name: string): string | null;
-  write(folder: string, name: string, base64: string): Promise<void>;
+  // Writes the file and puts it in place only if `keep()` still holds once the bytes are down; false otherwise.
+  write(folder: string, name: string, base64: string, keep: () => boolean): Promise<boolean>;
   remove(folder: string, name: string): void;
   removeAll(): void;
   // Every file as "folder/name", for the start-up check against the index.
@@ -86,9 +87,9 @@ export class PhotoCache {
     }
     const size = decodedSize(body);
     if (size > ENTRY_BYTES || size > this.capBytes || epoch !== this.generation) return null;
-    await this.disk.write(folder, name, body);
-    // A wipe or a member change during the download belongs to an ended member; the file goes with it.
-    if (epoch !== this.generation || !sameMember(this.bound(), member)) { this.disk.remove(folder, name); return null; }
+    // A wipe or a member change during the download belongs to an ended member: its file never takes the name.
+    const current = () => epoch === this.generation && sameMember(this.bound(), member);
+    if (!(await this.disk.write(folder, name, body, current))) return null;
     this.db.run('INSERT OR REPLACE INTO photo_cache (key, file, size, used_at) VALUES (?, ?, ?, ?)', key, `${folder}/${name}`, size, ++this.clock);
     this.trim();
     return this.disk.uri(folder, name);
@@ -125,15 +126,19 @@ export function fileDisk(): Disk {
       const file = new File(folderOf(folder), name);
       return file.info().exists ? file.uri : null;
     },
-    // The bytes go to a .part file that takes the final name only once written, as Kotlin does, so a process ended
-    // mid-write never leaves a broken file under an indexed name; the start-up check removes the .part.
-    async write(folder, name, base64) {
+    // The bytes go to this write's own .part file, which takes the final name only once written and only if the
+    // load still counts, as Kotlin writes a temp file and renames it. A process ended mid-write never leaves a
+    // broken file under an indexed name (the start-up check removes the .part), and a stale write removes only
+    // its own .part.
+    async write(folder, name, base64, keep) {
       const directory = folderOf(folder);
       directory.create({ intermediates: true, idempotent: true });
-      const part = new File(directory, `${name}.part`);
+      const part = new File(directory, `${name}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.part`);
       part.create({ overwrite: true });
       await part.write(base64, { encoding: 'base64' });
+      if (!keep()) { part.delete(); return false; }
       part.moveSync(new File(directory, name), { overwrite: true });
+      return true;
     },
     remove(folder, name) {
       const file = new File(folderOf(folder), name);

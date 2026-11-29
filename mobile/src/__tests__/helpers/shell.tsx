@@ -24,6 +24,7 @@ export async function setup(member: Member = owner) {
   let identity = member;
   let plants = [plantRow('p1', 'Synthetic fern'), plantRow('p2', 'Synthetic thyme')];
   const failing = new Set<string>();
+  const holds = new Map<string, Promise<void>>();
   let displayName: unknown = 'Synthetic member';
   let serverVersion = '1.9.0';
   const coverFails = new Set<string>();
@@ -38,6 +39,7 @@ export async function setup(member: Member = owner) {
         '/api/tasks': JSON.stringify({ today: '2026-11-27', view: 'today', settings: { sort: 'task', filter: 'all', show_completed: false }, groups: {}, sections: [] }),
         '/api/meta': JSON.stringify({ timezone: 'Europe/Athens', serverVersion }),
       };
+      await holds.get(path);
       if (failing.has(path)) return { status: 503, headers: {}, body: '' };
       return { status: body[path] !== undefined ? 200 : 404, headers: {}, body: body[path] ?? '{}' };
     },
@@ -89,6 +91,11 @@ export async function setup(member: Member = owner) {
     addPlant: (id: string, name: string) => { plants = [...plants, plantRow(id, name)]; },
     renamePlant: (id: string, name: string, cover: string | null = null) => { plants = plants.map((plant) => (plant.id === id ? plantRow(id, name, cover) : plant)); },
     fail: (path: string, on: boolean) => { if (on) failing.add(path); else failing.delete(path); },
+    hold: (path: string) => {
+      let release!: () => void;
+      holds.set(path, new Promise<void>((resolve) => { release = resolve; }));
+      return () => { holds.delete(path); release(); };
+    },
     failCover: (id: string, on: boolean) => { if (on) coverFails.add(id); else coverFails.delete(id); },
     coverLoads: () => coverLoads,
     holdCover: (id: string) => {

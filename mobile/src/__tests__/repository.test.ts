@@ -119,14 +119,24 @@ test('a plant page reads through the cache and shows the last copy offline', asy
 
 function memoryDisk() {
   const files = new Map<string, string>();
+  let hold: Promise<void> | null = null;
   const disk: Disk = {
     uri: (folder, name) => (files.has(`${folder}/${name}`) ? `file:///cache/photos/${folder}/${name}` : null),
-    write: async (folder, name, base64) => { files.set(`${folder}/${name}`, base64); },
+    write: async (folder, name, base64, keep) => {
+      const held = hold;
+      hold = null;
+      await held;
+      if (!keep()) return false;
+      files.set(`${folder}/${name}`, base64);
+      return true;
+    },
     remove: (folder, name) => { files.delete(`${folder}/${name}`); },
     removeAll: () => files.clear(),
     files: () => [...files.keys()],
   };
-  return { disk, files };
+  // The next write waits for the returned release before it finishes.
+  const holdNextWrite = () => { let release!: () => void; hold = new Promise((resolve) => { release = resolve; }); return release; };
+  return { disk, files, holdNextWrite };
 }
 
 const base64Of = (bytes: number) => Buffer.alloc(bytes, 1).toString('base64');
@@ -493,4 +503,37 @@ test('two loads of the same photo at once share one download and both get the fi
   release();
   expect(await Promise.all([first, second])).toEqual(['file:///cache/photos/m1.owner/a.display.jpg', 'file:///cache/photos/m1.owner/a.display.jpg']);
   expect(s.seen.filter((path) => path === '/api/photos/a/display')).toHaveLength(1);
+});
+
+test('a photo write from before a wipe never replaces or removes the new session copy', async () => {
+  const db = nodeDb();
+  const { disk, files, holdNextWrite } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/display', () => ({ body: base64Of(8) }));
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  const release = holdNextWrite();
+  const old = photos.load(owner, 'a', 'display');
+  await new Promise((resolve) => setImmediate(resolve));
+  photos.wipe();
+  expect(await photos.load(owner, 'a', 'display')).toBe('file:///cache/photos/m1.owner/a.display.jpg');
+  release();
+  expect(await old).toBeNull();
+  expect([...files.keys()]).toEqual(['m1.owner/a.display.jpg']);
+  expect(await photos.load(owner, 'a', 'display')).toBe('file:///cache/photos/m1.owner/a.display.jpg');
+});
+
+test('/api/meta is saved with the time it answered, not when slower task reads end', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let clock = 100;
+  const timed = createRepository({ api: h.api as never, cache: h.cache, online: () => true, onMemberChanged: () => undefined, now: () => clock });
+  let release!: (reply: Partial<RawResponse>) => void;
+  h.route('/api/tasks?view=today', () => new Promise((resolve) => { release = resolve; }));
+  const refresh = timed.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  clock = 300;
+  release({ status: 503 });
+  await refresh;
+  expect(timed.get()).toMatchObject({ metaReadAt: 100, serverUnavailable: true });
 });

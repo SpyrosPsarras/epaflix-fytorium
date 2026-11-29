@@ -2,6 +2,8 @@ import { BackHandler } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { back, press, selected, setup, systemBack, tab } from './helpers/shell';
 import { useSaving } from '../shell/guards';
+import { CommonActions } from '@react-navigation/native';
+import { navigation } from '../shell/Shell';
 
 jest.mock('expo-image', () => {
   const { Text } = jest.requireActual('react-native');
@@ -947,4 +949,18 @@ test('W6-P4: the plant page keeps its scroll after Android recreated the activit
   const restored = await render(h.tree(saved));
   expect(screen.getByTestId('plant-p1').props.contentOffset).toEqual({ x: 0, y: 70 });
   await restored.unmount();
+});
+
+test('a plant page moved to another plant shows nothing of the first while the new read waits', async () => {
+  const h = await setup();
+  h.renamePlant('p1', 'Synthetic fern', 'c1');
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  expect(await screen.findByText('file:///photos/c1.jpg')).toBeTruthy();
+  const release = h.hold('/api/plants/p2');
+  const page = navigation.getCurrentRoute() as unknown as { key: string };
+  await act(async () => { navigation.dispatch({ ...CommonActions.setParams({ id: 'p2' }), source: page.key }); });
+  expect(within(screen.getByTestId('plant-p2')).getByText('Synthetic thyme')).toBeTruthy();
+  expect(within(screen.getByTestId('plant-p2')).queryByText('Synthetic fern')).toBeNull();
+  expect(screen.queryByText('file:///photos/c1.jpg')).toBeNull();
+  await act(async () => { release(); });
 });
