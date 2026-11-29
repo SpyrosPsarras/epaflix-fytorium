@@ -73,7 +73,8 @@ export const push = createPushRegistration({
 // One online value; NetInfo reports it (App), and an iOS foreground can probe Fytorium. A reconnect pushes the
 // token, refreshes and lets a shown page read again.
 export const connection = createConnectivity({
-  request: () => api.request('/api/meta'),
+  // One plain request, no token and no token refresh: its first answer, a 401 included, proves the network.
+  request: () => Native.request({ method: 'GET', url: serverUrl + '/api/meta', headers: { 'X-App-Version': appVersion, Accept: 'application/json' } }),
   onBack: () => {
     void push.sync();
     if (credentials.tokens()) void care.refresh();

@@ -260,16 +260,16 @@ test('a 200 the lists cannot use keeps the last good copy and its time, and says
   }
 });
 
-test('a plant page 200 the page cannot use keeps the last good copy', async () => {
+test('a plant page reply the page cannot use keeps the last good copy and leaves the shared status line alone', async () => {
   const h = setup();
   await h.repository.refresh();
   h.route('/api/plants/p1', () => ({ body: DETAIL }));
   await h.repository.plant('p1');
   const kept = h.cache.get({ id: 'm1', role: 'owner' }, 'plant/p1');
-  for (const body of ['<html>proxy</html>', '[]', '{"id":"p1"}', JSON.stringify(plantRow('p2', 'Another plant'))]) {
-    h.route('/api/plants/p1', () => ({ body }));
+  for (const reply of ['<html>proxy</html>', '[]', '{"id":"p1"}', JSON.stringify(plantRow('p2', 'Another plant')), 503] as const) {
+    h.route('/api/plants/p1', () => (typeof reply === 'number' ? { status: reply } : { body: reply }));
     expect(await h.repository.plant('p1')).toEqual(kept);
-    expect(h.repository.get().serverUnavailable).toBe(true);
+    expect(h.repository.get().serverUnavailable).toBe(false);
   }
 });
 
@@ -557,3 +557,24 @@ test('a wipe between a photo taking its name and being indexed leaves no row beh
   expect(photos.totalBytes()).toBe(0);
 });
 
+
+test('a caller that joined a photo load which then failed asks once more on its own', async () => {
+  const db = nodeDb();
+  const { disk } = memoryDisk();
+  const s = server();
+  let answers = 0;
+  let release!: () => void;
+  s.route('/api/photos/a/display', () => {
+    answers += 1;
+    if (answers === 1) return new Promise((resolve) => { release = () => resolve({ status: 503 }); });
+    return { body: base64Of(8) };
+  });
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  const before = photos.load(owner, 'a', 'display');
+  const joined = photos.load(owner, 'a', 'display');
+  await new Promise((resolve) => setImmediate(resolve));
+  release();
+  expect(await before).toBeNull();
+  expect(await joined).toBe('file:///cache/photos/m1.owner/a.display.jpg');
+  expect(s.seen.filter((path) => path === '/api/photos/a/display')).toHaveLength(2);
+});

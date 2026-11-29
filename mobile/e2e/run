@@ -127,6 +127,11 @@ w1() {
   pass 'Maestro launch flow in light and dark; screenshots in .scratch/e2e-screenshots/'
   curl -fsS -H 'Content-Type: application/json' -d '{"action":"reset"}' http://app:3000/__test/clock >/dev/null
 }
+# Android ends a background process on am kill; just after Home the app may not count as background yet.
+end_process() {
+  process_gone() { adb shell am kill "$package"; sleep 1; ! adb shell pidof "$package" >/dev/null; }
+  wait_for 'the app process ended by am kill' process_gone
+}
 q() { psql -h postgres -U fytorium -d fytorium -tAc "$1"; }
 wait_for() {
   description=$1; shift
@@ -230,8 +235,7 @@ w2() {
   maestro --device emulator-5554 test e2e/maestro/tap-login.yaml >"$artifacts/maestro.log" 2>&1 || fail 'tap Log in'
   wait_for 'Custom Tab login page' visible 'Mock OAuth2 Server Sign-in'
   before=$(devices "$owner")
-  adb shell am kill "$package"
-  ! adb shell pidof "$package" >/dev/null || fail 'the app process survived am kill'
+  end_process
   flow oidc-sign-in.yaml -e SUBJECT="$owner"
   flow logged-in.yaml
   second=$(new_device "$owner" "$before")
@@ -323,7 +327,16 @@ work_state() {
   sqlite3 /tmp/work.db "SELECT workspec.state FROM workname JOIN workspec ON workspec.id = workname.work_spec_id WHERE workname.name = '$1' ORDER BY workspec.last_enqueue_time DESC LIMIT 1"
 }
 # Each dump replaces a deleted file, so a dump that returns without writing cannot pass on an older screen.
-dump() { adb shell rm -f /sdcard/w.xml || return 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null && adb shell test -s /sdcard/w.xml; }
+# Maestro's driver can stay registered with UiAutomation after a flow, and then every uiautomator dump fails
+# ("UiAutomationService already registered"); a failed dump stops the driver and tries once more.
+dump_once() { adb shell rm -f /sdcard/w.xml || return 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 && adb shell test -s /sdcard/w.xml; }
+dump() {
+  dump_once && return 0
+  adb shell am force-stop dev.mobile.maestro >/dev/null 2>&1; adb shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1
+  # The stopped driver needs a moment to go, or the next Maestro run can connect to it as it dies.
+  sleep 3
+  dump_once
+}
 visible() { dump && adb shell cat /sdcard/w.xml | grep -q "$1"; }
 # One successful dump that has the first pattern and not the second (extended regex): a failed dump never passes.
 shows() {
@@ -377,8 +390,7 @@ w3() {
   # Android ended the process: the stacks and the draft come back.
   flow type-draft.yaml -e PLANT="$plant_name" -e TEXT='Kept draft'
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  adb shell am kill "$package"; sleep 1
-  ! adb shell pidof "$package" >/dev/null || fail 'process survived am kill'
+  end_process
   launch
   wait_for 'the draft after process death' visible 'text="Kept draft"'
   # The start-up check keeps indexed photo files: the cover file and its row are still there.
@@ -494,8 +506,7 @@ w3() {
   adb shell input keyevent KEYCODE_BACK
   wait_for 'the tab bar back after the keyboard closed' visible 'resource-id="tab-Today"'
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  adb shell am kill "$package"; sleep 1
-  ! adb shell pidof "$package" >/dev/null || fail 'process survived am kill'
+  end_process
   launch
   wait_for 'Find after the activity came back' visible 'text="Synthetic W3"'
   visible 'resource-id="find-search"' || fail 'the notification start ran again and closed Find'
@@ -551,8 +562,7 @@ w3() {
   maestro --device emulator-5554 test e2e/maestro/tap-more.yaml >/dev/null 2>&1 || fail 'tap More'
   wait_for 'More shown' visible 'resource-id="more-root"'
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  adb shell am kill "$package"; sleep 1
-  ! adb shell pidof "$package" >/dev/null || fail 'process survived am kill'
+  end_process
   adb shell am start -W -a com.epaflix.fytorium.OPEN_HOME -n "$package/.MainActivity" >/dev/null
   wait_for 'Today selected after the notification tap' shows 'resource-id="tab-Today"[^>]*selected="true"'
   wait_for "Today's root after the notification tap" shows 'resource-id="today-root"' 'resource-id="(plant-[0-9a-f]{8}-|find-search)'

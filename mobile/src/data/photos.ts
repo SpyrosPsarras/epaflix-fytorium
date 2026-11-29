@@ -58,7 +58,8 @@ export class PhotoCache {
     if (!SAFE_ID.test(photoId) || (variant !== 'thumb' && variant !== 'display')) return Promise.reject(new Error('Invalid photo'));
     const shared = `${this.generation}|${memberKey(member)}/${photoId}/${variant}`;
     const pending = this.loading.get(shared);
-    if (pending) return pending;
+    // A caller that joins a load which then fails (a timeout from before a reconnect) asks once more on its own.
+    if (pending) return pending.then((uri) => uri ?? this.load(member, photoId, variant), () => this.load(member, photoId, variant));
     const started = this.loadOnce(member, photoId, variant).finally(() => this.loading.delete(shared));
     this.loading.set(shared, started);
     return started;

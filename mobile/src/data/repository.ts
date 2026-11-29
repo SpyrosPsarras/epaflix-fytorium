@@ -261,8 +261,9 @@ export function createRepository(deps: Deps) {
         try {
           const json = checked(await read(`/api/plants/${id}`), isPlant(id));
           if (epoch === generation && plantReads.get(id) === ticket) deps.cache.save(member, { [resource]: json }, now());
-        } catch (error) {
-          if (plantReads.get(id) === ticket) failed(error, epoch);
+        } catch {
+          // A plant page's failed read stays with that page (Kotlin plantFailed); the shared status line belongs to
+          // the list reads, so a page closed meanwhile cannot put a warning on Today or Find.
         }
       }
       return epoch === generation && sameMember(state.member, member) ? deps.cache.get(member, resource) : null;

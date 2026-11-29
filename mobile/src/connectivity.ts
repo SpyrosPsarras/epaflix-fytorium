@@ -8,8 +8,11 @@ export function createConnectivity(deps: {
   onLost(): void;
 }) {
   let online = true;
+  // Counts reports, so a probe answer that comes after a newer report is ignored.
+  let reports = 0;
   const listeners = new Set<() => void>();
   const report = (next: boolean) => {
+    reports += 1;
     const changed = next !== online;
     online = next;
     if (changed) listeners.forEach((listener) => listener());
@@ -21,8 +24,9 @@ export function createConnectivity(deps: {
     report,
     async probe() {
       if (online) return;
+      const seen = reports;
       try { await deps.request(); } catch { return; }
-      if (!online) report(true);
+      if (!online && reports === seen) report(true);
     },
   };
 }
