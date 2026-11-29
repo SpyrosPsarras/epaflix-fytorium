@@ -90,6 +90,8 @@ export class PhotoCache {
     // A wipe or a member change during the download belongs to an ended member: its file never takes the name.
     const current = () => epoch === this.generation && sameMember(this.bound(), member);
     if (!(await this.disk.write(folder, name, body, current))) return null;
+    // A wipe can also land between the move and this line; then the row would name a file that is gone.
+    if (!current()) return null;
     this.db.run('INSERT OR REPLACE INTO photo_cache (key, file, size, used_at) VALUES (?, ?, ?, ?)', key, `${folder}/${name}`, size, ++this.clock);
     this.trim();
     return this.disk.uri(folder, name);

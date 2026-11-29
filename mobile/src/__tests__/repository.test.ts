@@ -120,6 +120,7 @@ test('a plant page reads through the cache and shows the last copy offline', asy
 function memoryDisk() {
   const files = new Map<string, string>();
   let hold: Promise<void> | null = null;
+  let afterWrite: (() => void) | null = null;
   const disk: Disk = {
     uri: (folder, name) => (files.has(`${folder}/${name}`) ? `file:///cache/photos/${folder}/${name}` : null),
     write: async (folder, name, base64, keep) => {
@@ -128,6 +129,9 @@ function memoryDisk() {
       await held;
       if (!keep()) return false;
       files.set(`${folder}/${name}`, base64);
+      const after = afterWrite;
+      afterWrite = null;
+      after?.();
       return true;
     },
     remove: (folder, name) => { files.delete(`${folder}/${name}`); },
@@ -136,7 +140,9 @@ function memoryDisk() {
   };
   // The next write waits for the returned release before it finishes.
   const holdNextWrite = () => { let release!: () => void; hold = new Promise((resolve) => { release = resolve; }); return release; };
-  return { disk, files, holdNextWrite };
+  // Runs once right after the next write has put its file in place, before the cache goes on.
+  const onNextWritten = (run: () => void) => { afterWrite = run; };
+  return { disk, files, holdNextWrite, onNextWritten };
 }
 
 const base64Of = (bytes: number) => Buffer.alloc(bytes, 1).toString('base64');
@@ -536,4 +542,17 @@ test('/api/meta is saved with the time it answered, not when slower task reads e
   release({ status: 503 });
   await refresh;
   expect(timed.get()).toMatchObject({ metaReadAt: 100, serverUnavailable: true });
+});
+
+test('a wipe between a photo taking its name and being indexed leaves no row behind', async () => {
+  const db = nodeDb();
+  const { disk, files, onNextWritten } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/display', () => ({ body: base64Of(3) }));
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  onNextWritten(() => photos.wipe());
+  expect(await photos.load(owner, 'a', 'display')).toBeNull();
+  expect(files.size).toBe(0);
+  expect(db.all('SELECT * FROM photo_cache')).toEqual([]);
+  expect(photos.totalBytes()).toBe(0);
 });
