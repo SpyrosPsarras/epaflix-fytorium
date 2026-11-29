@@ -136,7 +136,14 @@ wait_for() {
     sleep 2
   done
 }
-flow() { file=$1; shift; maestro --device emulator-5554 test "$@" "e2e/maestro/$file" >"$artifacts/maestro.log" 2>&1 || { cat "$artifacts/maestro.log" >&2; fail "Maestro $file"; }; }
+flow() {
+  file=$1; shift
+  maestro --device emulator-5554 test "$@" "e2e/maestro/$file" >"$artifacts/maestro.log" 2>&1 && return 0
+  cat "$artifacts/maestro.log" >&2
+  # Maestro's own debug folder lives in this container; keep it with the failure.
+  rm -rf "$artifacts/maestro-debug"; cp -r "$(ls -dt /root/.maestro/tests/* 2>/dev/null | head -n 1)" "$artifacts/maestro-debug" 2>/dev/null || true
+  fail "Maestro $file"
+}
 launch() { adb shell am start -W -n "$package/.MainActivity" "$@" >/dev/null; }
 foreground() { adb shell input keyevent KEYCODE_HOME; sleep 2; launch; }
 shot() { adb exec-out screencap -p > "../.scratch/e2e-screenshots/$1.png"; }
@@ -263,6 +270,8 @@ w2() {
   adb shell am force-stop "$package"
   launch --es pushDeleteFailures 0
   wait_for 'member B registration' has_token "$member_b"
+  # The server holds the token before the app has read its reply and set push_ready, which gates showing pushes.
+  wait_for 'push_ready after member B registered' flag push_ready
   flag push_reset_pending && fail 'push_reset_pending still set after deletion' || true
   replay 'Synthetic reminder for member B'
   [ "$(posted)" = 1 ] || fail 'member B push not shown after registration'
@@ -282,8 +291,14 @@ w2() {
   q "DELETE FROM members WHERE subject = '$family'" >/dev/null 2>&1 || true
 }
 
+# The database and its WAL are copied one after the other while the app may write, so a copy can be torn; a read
+# that fails is taken again.
 app_db() {
-  for suffix in '' -wal -shm; do app_file "files/SQLite/fytorium.db$suffix" > "/tmp/app.db$suffix" 2>/dev/null || rm -f "/tmp/app.db$suffix"; done
+  for attempt in 1 2 3 4 5; do
+    for suffix in '' -wal -shm; do app_file "files/SQLite/fytorium.db$suffix" > "/tmp/app.db$suffix" 2>/dev/null || rm -f "/tmp/app.db$suffix"; done
+    if answer=$(sqlite3 /tmp/app.db "$1" 2>/dev/null); then printf '%s\n' "$answer"; return 0; fi
+    sleep 1
+  done
   sqlite3 /tmp/app.db "$1"
 }
 # Sends the phone's requests to app:3000 to a WireMock stub with the given response; the stack's own calls are untouched.

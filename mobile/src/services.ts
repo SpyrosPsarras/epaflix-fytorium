@@ -6,6 +6,7 @@ import { getLocales } from 'expo-localization';
 import Native from '../modules/fytorium-native';
 import { createApi } from './api/client';
 import { Credentials } from './session/credentials';
+import { createConnectivity } from './connectivity';
 import { createSession } from './session/controller';
 import { createPushRegistration } from './push/registration';
 import { pushTokens } from './push/tokens';
@@ -69,9 +70,17 @@ export const push = createPushRegistration({
   session: () => (credentials.tokens() ? credentials.session : null),
 });
 
-// Validated network as NetInfo reports it; the App keeps it current.
-let online = true;
-export const connection = { online: () => online, set: (value: boolean) => { online = value; } };
+// One online value; NetInfo reports it (App), and an iOS foreground can probe Fytorium. A reconnect pushes the
+// token, refreshes and lets a shown page read again.
+export const connection = createConnectivity({
+  request: () => api.request('/api/meta'),
+  onBack: () => {
+    void push.sync();
+    if (credentials.tokens()) void care.refresh();
+    care.returned();
+  },
+  onLost: () => care.connectivityChanged(false),
+});
 
 // N9: on iOS the SQLite folder (cache, drafts, navigation, key-value store) is excluded from backup before anything opens.
 if (Platform.OS === 'ios') {
@@ -94,7 +103,6 @@ export const care = createRepository({
   api, cache: new CareCache(db), online: connection.online,
   // A new member or role starts without the last one's photos, drafts or pages.
   onMemberChanged: () => { photos.wipe(); drafts.wipe(); navigationStore.clear(); },
-  reached: () => connection.set(true),
 });
 
 export const session = createSession({

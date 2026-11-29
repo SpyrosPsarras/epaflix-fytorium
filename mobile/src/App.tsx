@@ -42,15 +42,8 @@ function ShellHost({ member, theme }: { member: Member | null; theme: Theme }) {
 NetInfo.configure({ useNativeReachability: true, reachabilityShouldRun: () => false });
 
 function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => NetInfo.addEventListener((state) => {
-    const next = isOnline(state, Platform.OS);
-    connection.set(next);
-    setOnline(next);
-    care.connectivityChanged(next);
-    if (next) { void push.sync(); void refreshInBackground(); care.returned(); }
-  }), []);
-  return online;
+  useEffect(() => NetInfo.addEventListener((state) => connection.report(isOnline(state, Platform.OS))), []);
+  return useSyncExternalStore(connection.subscribe, connection.online);
 }
 
 const clock = () => new Date().toTimeString().slice(0, 8);
@@ -76,8 +69,12 @@ export default function App() {
     takeRedirects();
     const native = Native.addListener('redirect', takeRedirects);
     const foreground = AppState.addEventListener('change', (next) => {
-      // iOS can miss a reconnect while suspended, so a foreground marked offline still tries Fytorium once.
-      if (next === 'active') { void push.sync(); void refreshInBackground({ probe: Platform.OS === 'ios' && !connection.online() }); care.returned(); }
+      if (next !== 'active') return;
+      // iOS can miss a reconnect while suspended, so a foreground marked offline asks Fytorium once.
+      if (Platform.OS === 'ios') void connection.probe();
+      void push.sync();
+      void refreshInBackground();
+      care.returned();
     });
     return () => { links.remove(); native.remove(); foreground.remove(); };
   }, []);

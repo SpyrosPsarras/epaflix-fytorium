@@ -557,23 +557,3 @@ test('a wipe between a photo taking its name and being indexed leaves no row beh
   expect(photos.totalBytes()).toBe(0);
 });
 
-test('a probe refresh while marked offline tries Fytorium: an answer means the network is back, no answer stays Offline', async () => {
-  const h = setup(false);
-  await h.repository.refresh();
-  expect(h.repository.get().offline).toBe(true);
-  const seenBefore = h.seen.length;
-  let online = false;
-  const reached = jest.fn(() => { online = true; });
-  const probing = createRepository({ api: h.api as never, cache: h.cache, online: () => online, onMemberChanged: () => undefined, reached });
-  probing.restore();
-  h.route('/api/me', () => 'drop');
-  await probing.refresh({ probe: true });
-  expect(probing.get()).toMatchObject({ offline: true });
-  expect(reached).not.toHaveBeenCalled();
-  h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
-  await probing.refresh({ probe: true });
-  expect(reached).toHaveBeenCalledTimes(1);
-  expect(probing.get()).toMatchObject({ offline: false, serverUnavailable: false });
-  await probing.refresh();
-  expect(h.seen.length).toBeGreaterThan(seenBefore);
-});
