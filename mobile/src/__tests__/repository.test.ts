@@ -451,3 +451,30 @@ test('at start the photo cache drops files it never indexed and rows whose file 
   const bytes = [...files.values()].reduce((sum, body) => sum + Buffer.from(body, 'base64').length, 0);
   expect(bytes).toBe(restarted.totalBytes());
 });
+
+test('the start-up photo check trims to the cap, least recently used first', async () => {
+  const db = nodeDb();
+  const { disk, files } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/thumb', () => ({ body: base64Of(8) }));
+  s.route('/api/photos/b/thumb', () => ({ body: base64Of(8) }));
+  const first = new PhotoCache(db, disk, s.api as never, () => true, () => owner, 16);
+  await first.load(owner, 'a');
+  await first.load(owner, 'b');
+  const restarted = new PhotoCache(db, disk, s.api as never, () => true, () => owner, 8);
+  expect([...files.keys()]).toEqual(['m1.owner/b.thumb.jpg']);
+  expect(restarted.totalBytes()).toBe(8);
+});
+
+test('at start a replacement the process left half written (its .part file) goes, and the indexed photo stays', async () => {
+  const db = nodeDb();
+  const { disk, files } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/thumb', () => ({ body: base64Of(8) }));
+  const first = new PhotoCache(db, disk, s.api as never, () => true, () => owner, 16);
+  await first.load(owner, 'a');
+  files.set('m1.owner/a.thumb.jpg.part', '');
+  new PhotoCache(db, disk, s.api as never, () => false, () => owner, 16);
+  expect([...files.keys()]).toEqual(['m1.owner/a.thumb.jpg']);
+  expect(await first.load(owner, 'a')).toBe('file:///cache/photos/m1.owner/a.thumb.jpg');
+});

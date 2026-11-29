@@ -113,12 +113,15 @@ export function fileDisk(): Disk {
       const file = new File(folderOf(folder), name);
       return file.info().exists ? file.uri : null;
     },
+    // The bytes go to a .part file that takes the final name only once written, as Kotlin does, so a process ended
+    // mid-write never leaves a broken file under an indexed name; the start-up check removes the .part.
     async write(folder, name, base64) {
       const directory = folderOf(folder);
       directory.create({ intermediates: true, idempotent: true });
-      const file = new File(directory, name);
-      file.create({ overwrite: true });
-      await file.write(base64, { encoding: 'base64' });
+      const part = new File(directory, `${name}.part`);
+      part.create({ overwrite: true });
+      await part.write(base64, { encoding: 'base64' });
+      part.moveSync(new File(directory, name), { overwrite: true });
     },
     remove(folder, name) {
       const file = new File(folderOf(folder), name);

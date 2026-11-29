@@ -10,6 +10,7 @@ import { cachedServerVersion, matchesSearch, parsePlants, statusText, useCare, u
 import { LeaveGuard, QuestionDialog, useShell, type Hidden } from './guards';
 import { navigation as root, rootToTop, stackOf } from './actions';
 import type { RootParams, StackParams } from './routes';
+import { memberKey } from '../data/cache';
 
 type Nav = NavigationProp<StackParams>;
 
@@ -238,7 +239,9 @@ export function AboutRoute() {
   const care = useCare();
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} testID="about-page" {...useSavedScroll()}>
-      <AboutPage appVersion={deps.appVersion} serverVersion={deps.serverVersion ?? cachedServerVersion(care.meta)} onCopyDiagnostics={deps.copyDiagnostics} />
+      {/* W5a-P10: the last /api/meta read. Every refresh saves it; the session's own read (the update check) is the
+          fallback before any refresh has. */}
+      <AboutPage appVersion={deps.appVersion} serverVersion={cachedServerVersion(care.meta) ?? deps.serverVersion} onCopyDiagnostics={deps.copyDiagnostics} />
     </ScrollView>
   );
 }
@@ -249,35 +252,41 @@ export function PlantPage() {
   const deps = useDeps();
   const care = useCare();
   const { colors } = useTheme();
-  const [plant, setPlant] = useState<Plant | null>(() => parsePlants(care.plants).find((row) => row.id === route.params.id) ?? null);
+  // The plant's own read (fresh or cached) is what the page shows; until there is one, the current list row is,
+  // so a list refreshed while the page is open shows at once.
+  const [detail, setDetail] = useState<Plant | null>(null);
+  const plant = detail ?? parsePlants(care.plants).find((row) => row.id === route.params.id) ?? null;
   const [cover, setCover] = useState<{ id: string; uri: string | null } | null>(null);
-  // W6-P22: the plant and its cover read each time the page is shown, and while shown when the app comes back to
-  // the foreground or online, so a change made elsewhere shows and a cover that failed loads again. A hidden page
-  // reads nothing (W6-A2).
-  // Only the newest read updates the page, so a slow older read cannot bring back a cover that changed since.
+  const [returned, setReturned] = useState(0);
+  // W6-P22: the plant reads each time the page is shown, and while shown when the app comes back to the
+  // foreground or online. A hidden page reads nothing (W6-A2). Only the newest read counts.
   const reads = useRef(0);
   useFocusEffect(useCallback(() => {
     let current = true;
     const read = () => {
       const ticket = ++reads.current;
-      const newest = () => current && reads.current === ticket;
-      void deps.care.plant(route.params.id).then(async (row) => {
-        if (!newest()) return;
-        // Without the plant's own read (none cached and it failed), the list row still names its cover.
-        const [fresh] = row ? parsePlants(`[${row.json}]`) : parsePlants(deps.care.get().plants).filter((entry) => entry.id === route.params.id);
-        if (!fresh) return;
-        setPlant(fresh);
-        const member = deps.care.get().member;
-        const id = fresh.coverPhotoId;
-        if (!id || !member) return;
-        const uri = await deps.photos.load(member, id, 'display');
-        if (newest()) setCover({ id, uri });
+      void deps.care.plant(route.params.id).then((row) => {
+        if (!current || reads.current !== ticket || !row) return;
+        const [fresh] = parsePlants(`[${row.json}]`);
+        if (fresh) setDetail(fresh);
       }).catch(() => undefined);
     };
     read();
-    const stop = deps.care.onReturn(read);
+    const stop = deps.care.onReturn(() => { read(); setReturned((count) => count + 1); });
     return () => { current = false; stop(); };
-  }, [deps.care, deps.photos, route.params.id]));
+  }, [deps.care, route.params.id]));
+  // The cover loads while the page is shown: on showing, when its id changes, and on return, so one that failed
+  // loads again. A load for an id the page no longer shows is ignored.
+  const coverId = plant?.coverPhotoId ?? null;
+  const member = care.member ? memberKey(care.member) : null;
+  useFocusEffect(useCallback(() => {
+    const bound = deps.care.get().member;
+    if (!coverId || !bound) return undefined;
+    let current = true;
+    void deps.photos.load(bound, coverId, 'display').then((uri) => { if (current) setCover({ id: coverId, uri }); }).catch(() => undefined);
+    return () => { current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deps.care, deps.photos, coverId, member, returned]));
   // Only the current cover shows; a cover removed elsewhere goes with the read that drops it.
   const coverUri = cover && cover.id === plant?.coverPhotoId ? cover.uri : null;
   useEffect(() => { navigation.setOptions({ title: plant?.name ?? 'Plant' }); }, [navigation, plant?.name]);

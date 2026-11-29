@@ -901,3 +901,25 @@ test('W6-P21: a held tab tap is a reselect if its tab is shown when it runs', as
   expect(screen.getByTestId('today-root')).toBeTruthy();
   expect(screen.queryByTestId('plant-p1')).toBeNull();
 });
+
+test('a plant page without its own read follows the list as it refreshes, cover included', async () => {
+  const h = await setup();
+  h.renamePlant('p1', 'Synthetic fern', 'c1');
+  await act(async () => { await h.care.refreshPlants(); });
+  h.fail('/api/plants/p1', true);
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  expect(await screen.findByText('file:///photos/c1.jpg')).toBeTruthy();
+  h.renamePlant('p1', 'Synthetic fern', 'c2');
+  await act(async () => { h.care.returned(); await h.care.refreshPlants(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(await screen.findByText('file:///photos/c2.jpg')).toBeTruthy();
+});
+
+test('W5a-P10: About shows the version from the last /api/meta read', async () => {
+  const h = await setup();
+  await press(tab('More'));
+  await press(screen.getByText('About'));
+  expect(screen.getByText('Server 1.9.0')).toBeTruthy();
+  h.setServerVersion('2.0.0');
+  await act(async () => { await h.care.refresh(); });
+  expect(screen.getByText('Server 2.0.0')).toBeTruthy();
+});

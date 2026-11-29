@@ -25,6 +25,7 @@ export async function setup(member: Member = owner) {
   let plants = [plantRow('p1', 'Synthetic fern'), plantRow('p2', 'Synthetic thyme')];
   const failing = new Set<string>();
   let displayName: unknown = 'Synthetic member';
+  let serverVersion = '1.9.0';
   const coverFails = new Set<string>();
   let coverLoads = 0;
   const coverHolds = new Map<string, Promise<void>>();
@@ -35,7 +36,7 @@ export async function setup(member: Member = owner) {
         '/api/plants': JSON.stringify(plants),
         ...Object.fromEntries(plants.map((plant) => [`/api/plants/${plant.id}`, JSON.stringify(plant)])),
         '/api/tasks': JSON.stringify({ today: '2026-11-27', view: 'today', settings: { sort: 'task', filter: 'all', show_completed: false }, groups: {}, sections: [] }),
-        '/api/meta': JSON.stringify({ timezone: 'Europe/Athens', serverVersion: '1.9.0' }),
+        '/api/meta': JSON.stringify({ timezone: 'Europe/Athens', serverVersion }),
       };
       if (failing.has(path)) return { status: 503, headers: {}, body: '' };
       return { status: body[path] !== undefined ? 200 : 404, headers: {}, body: body[path] ?? '{}' };
@@ -60,7 +61,7 @@ export async function setup(member: Member = owner) {
   let shell: ReturnType<typeof useShell> | null = null;
   function Capture() { shell = useShell(); return null; }
   const logout = jest.fn();
-  const deps = { care, photos, drafts, appVersion: '2.0.0', serverVersion: null, online: true, busy: false, logout, copyDiagnostics: jest.fn(), moveTaskToBack: () => { moved += 1; },
+  const deps = { care, photos, drafts, appVersion: '2.0.0', serverVersion: '1.9.0', online: true, busy: false, logout, copyDiagnostics: jest.fn(), moveTaskToBack: () => { moved += 1; },
     setBackHandled: (value: boolean) => { handlesBack = value; } };
   let subscriptions = 0;
   const subscribeOpenHome = (listener: () => void) => { subscriptions += 1; homes.add(listener); return () => { homes.delete(listener); }; };
@@ -96,6 +97,7 @@ export async function setup(member: Member = owner) {
       return () => { coverHolds.delete(id); release(); };
     },
     setDisplayName: (value: unknown) => { displayName = value; },
+    setServerVersion: (value: string) => { serverVersion = value; },
     care,
     shell: () => shell!,
     openHome: () => act(() => homes.forEach((listener) => listener())),
