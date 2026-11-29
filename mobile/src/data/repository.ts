@@ -82,6 +82,8 @@ type Deps = {
   online(): boolean;
   // Runs whenever the bound member or role changes, before anything is read for the new one.
   onMemberChanged(member: Member | null): void;
+  // A probe refresh found Fytorium answering while the phone was marked offline: the network is back.
+  reached?(): void;
   now?: () => number;
 };
 
@@ -93,6 +95,7 @@ export function createRepository(deps: Deps) {
   let state = empty(!deps.online());
   let generation = 0;
   let running: Promise<void> | null = null;
+  let probeNext = false;
   // The newest read per plant; an older one that answers later is ignored.
   const plantReads = new Map<string, number>();
   let reads = 0;
@@ -158,12 +161,12 @@ export function createRepository(deps: Deps) {
     });
   }
 
-  async function refreshOnce() {
+  async function refreshOnce(probe: boolean) {
     loadCached();
     let epoch = generation;
     set({ busy: true, message: null });
     try {
-      if (!deps.online()) throw new NetworkError('Offline');
+      if (!probe && !deps.online()) throw new NetworkError('Offline');
       const identity = await read('/api/me');
       let member: Member;
       try { member = parseMember(identity); } catch { throw new BadReply('Fytorium sent a reply this app cannot read.'); }
@@ -200,6 +203,7 @@ export function createRepository(deps: Deps) {
         return;
       }
       deps.cache.save(member, { today, upcoming, ...plantsToSave(listed.list) }, now());
+      if (probe && !deps.online()) deps.reached?.();
       const newest = newestStatus(ticket);
       loadCached();
       // The data is new, but a connection lost while it was on its way still shows as Offline; a newer list
@@ -217,10 +221,17 @@ export function createRepository(deps: Deps) {
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     restore: loadCached,
     // One refresh at a time; a request during a refresh runs once more after it, so the last answer is the newest.
-    refresh(): Promise<void> {
+    // `probe` tries Fytorium even while the phone is marked offline (iOS can miss a reconnect while suspended).
+    refresh(options: { probe?: boolean } = {}): Promise<void> {
+      if (options.probe) probeNext = true;
       if (running) { again = true; return running; }
       running = (async () => {
-        do { again = false; await refreshOnce(); } while (again);
+        do {
+          again = false;
+          const probe = probeNext;
+          probeNext = false;
+          await refreshOnce(probe);
+        } while (again);
       })().finally(() => { running = null; });
       return running;
     },
@@ -270,6 +281,7 @@ export function createRepository(deps: Deps) {
     wipe() {
       // A refresh asked for during the one in flight belongs to the session that just ended.
       again = false;
+      probeNext = false;
       generation += 1;
       deps.cache.wipe();
       deps.onMemberChanged(null);

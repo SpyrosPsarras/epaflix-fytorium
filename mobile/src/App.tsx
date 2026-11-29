@@ -76,7 +76,8 @@ export default function App() {
     takeRedirects();
     const native = Native.addListener('redirect', takeRedirects);
     const foreground = AppState.addEventListener('change', (next) => {
-      if (next === 'active') { void push.sync(); void refreshInBackground(); care.returned(); }
+      // iOS can miss a reconnect while suspended, so a foreground marked offline still tries Fytorium once.
+      if (next === 'active') { void push.sync(); void refreshInBackground({ probe: Platform.OS === 'ios' && !connection.online() }); care.returned(); }
     });
     return () => { links.remove(); native.remove(); foreground.remove(); };
   }, []);

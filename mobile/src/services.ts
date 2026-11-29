@@ -94,6 +94,7 @@ export const care = createRepository({
   api, cache: new CareCache(db), online: connection.online,
   // A new member or role starts without the last one's photos, drafts or pages.
   onMemberChanged: () => { photos.wipe(); drafts.wipe(); navigationStore.clear(); },
+  reached: () => connection.set(true),
 });
 
 export const session = createSession({

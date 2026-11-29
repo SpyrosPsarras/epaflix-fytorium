@@ -137,8 +137,16 @@ export function fileDisk(): Disk {
       directory.create({ intermediates: true, idempotent: true });
       const part = new File(directory, `${name}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.part`);
       part.create({ overwrite: true });
-      await part.write(base64, { encoding: 'base64' });
-      if (!keep()) { part.delete(); return false; }
+      // A wipe meanwhile may already have removed the .part, or made the write fail: that load just ends. A write
+      // that fails for a load that still counts is reported.
+      const discard = () => { if (part.info().exists) part.delete(); return false; };
+      try {
+        await part.write(base64, { encoding: 'base64' });
+      } catch (error) {
+        if (!keep()) return discard();
+        throw error;
+      }
+      if (!keep()) return discard();
       part.moveSync(new File(directory, name), { overwrite: true });
       return true;
     },
