@@ -9,6 +9,8 @@ export type CareState = {
   upcoming: string | null;
   plants: string | null;
   meta: string | null;
+  // When the cached /api/meta was read, so About can tell it from the update check's newer or older read.
+  metaReadAt: number | null;
   identity: string | null;
   lastUpdated: number | null;
   offline: boolean;
@@ -18,7 +20,7 @@ export type CareState = {
 };
 
 const empty = (offline: boolean): CareState => ({
-  member: null, today: null, upcoming: null, plants: null, meta: null, identity: null, lastUpdated: null,
+  member: null, today: null, upcoming: null, plants: null, meta: null, metaReadAt: null, identity: null, lastUpdated: null,
   offline, serverUnavailable: false, busy: false, message: null,
 });
 
@@ -64,6 +66,10 @@ function checked(json: string, shape: (body: unknown) => boolean): string {
   if (!shape(body)) throw new BadReply('Fytorium sent a reply this app cannot read.');
   return json;
 }
+
+const readable = (json: string, shape: (body: unknown) => boolean) => {
+  try { checked(json, shape); return true; } catch { return false; }
+};
 
 class ApiFailure extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -135,7 +141,7 @@ export function createRepository(deps: Deps) {
     set({
       member, identity: deps.cache.identity(),
       today: rows.today?.json ?? null, upcoming: rows.upcoming?.json ?? null, plants: rows.plants?.json ?? null, meta: rows.meta?.json ?? null,
-      lastUpdated: rows.today?.refreshedAt ?? null,
+      lastUpdated: rows.today?.refreshedAt ?? null, metaReadAt: rows.meta?.refreshedAt ?? null,
     });
   }
 
@@ -171,11 +177,19 @@ export function createRepository(deps: Deps) {
       }
       // The plant list's own outcome is ordered with the list-only reads; the task lists and meta fail as before.
       const ticket = ++listReads;
-      const [today, upcoming, listed, meta] = await Promise.all([
-        read('/api/tasks', { view: 'today' }), read('/api/tasks', { view: 'upcoming' }),
-        readPlantList(ticket).then((list) => ({ list }), (error: unknown) => ({ error })), read('/api/meta'),
+      const settle = (reply: Promise<string>) => reply.then((json) => ({ json }), (error: unknown) => ({ error }));
+      const [todayRead, upcomingRead, listed, metaRead] = await Promise.all([
+        settle(read('/api/tasks', { view: 'today' })), settle(read('/api/tasks', { view: 'upcoming' })),
+        readPlantList(ticket).then((list) => ({ list }), (error: unknown) => ({ error })), settle(read('/api/meta')),
       ]);
       if (epoch !== generation) return;
+      // A good /api/meta is kept even if the task lists failed, so About shows the version last read (W5a-P10).
+      if ('json' in metaRead && readable(metaRead.json, SHAPES.meta)) {
+        deps.cache.save(member, { meta: metaRead.json }, now());
+        loadCached();
+      }
+      for (const result of [todayRead, upcomingRead, metaRead]) if ('error' in result) throw result.error;
+      const [today, upcoming, meta] = [todayRead, upcomingRead, metaRead].map((result) => (result as { json: string }).json);
       checked(today, SHAPES.tasks); checked(upcoming, SHAPES.tasks); checked(meta, SHAPES.meta);
       if ('error' in listed) {
         if (newestStatus(ticket)) failed(listed.error, epoch);

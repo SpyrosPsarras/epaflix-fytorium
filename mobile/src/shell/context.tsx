@@ -12,6 +12,7 @@ export type AppDeps = {
   drafts: Drafts;
   appVersion: string;
   serverVersion: string | null;
+  serverVersionAt: number | null;
   online: boolean;
   busy: boolean;
   logout(): void;

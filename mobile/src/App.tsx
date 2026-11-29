@@ -100,7 +100,7 @@ export default function App() {
   const obtainium = Native.obtainiumPackage() ? () => { Native.openObtainium(); } : null;
 
   const deps = {
-    care, photos, drafts, appVersion, serverVersion: state.serverVersion, online, busy: state.busy,
+    care, photos, drafts, appVersion, serverVersion: state.serverVersion, serverVersionAt: state.serverVersionAt, online, busy: state.busy,
     logout: () => session.logout(), copyDiagnostics, moveTaskToBack: () => { Native.moveTaskToBack(); },
     setBackHandled,
   };

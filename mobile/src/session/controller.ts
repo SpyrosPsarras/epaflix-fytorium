@@ -12,6 +12,8 @@ export type SessionState = {
   // The server's minimum from /api/meta, for the update stop.
   minAppVersion: string | null;
   serverVersion: string | null;
+  // When serverVersion was read, so About can tell it from the cache's newer or older /api/meta.
+  serverVersionAt: number | null;
 };
 
 export function loginError(code: string): string {
@@ -29,7 +31,7 @@ type Deps = { api: Api; loggedIn(): boolean; appVersion: string; ready(): boolea
 
 export function createSession(deps: Deps) {
   let state: SessionState = {
-    loggedIn: deps.loggedIn(), busy: false, message: null, updateRequired: false, minAppVersion: null, serverVersion: null,
+    loggedIn: deps.loggedIn(), busy: false, message: null, updateRequired: false, minAppVersion: null, serverVersion: null, serverVersionAt: null,
   };
   const listeners = new Set<() => void>();
   const queued: string[] = [];
@@ -54,7 +56,10 @@ export function createSession(deps: Deps) {
     if (response.status === 426) required = true;
     else if (response.status >= 200 && response.status < 300) required = requiresUpdate(response.status, response.body, deps.appVersion);
     if (required !== null) {
-      set({ updateRequired: required, minAppVersion: minimum ?? state.minAppVersion, serverVersion: server ?? state.serverVersion });
+      set({
+        updateRequired: required, minAppVersion: minimum ?? state.minAppVersion,
+        ...(server ? { serverVersion: server, serverVersionAt: Date.now() } : {}),
+      });
     }
   }
 

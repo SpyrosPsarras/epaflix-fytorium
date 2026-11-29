@@ -70,7 +70,8 @@ test('a different member, or the same member in another role, starts an empty ca
   expect(h.changes).toEqual([{ id: 'm1', role: 'owner' }, { id: 'm1', role: 'sitter' }]);
   expect(h.repository.get().plants).toBeNull();
   expect(h.cache.get({ id: 'm1', role: 'sitter' }, 'plant/p1')).toBeNull();
-  expect(h.db.all('SELECT resource FROM cached_care')).toEqual([{ resource: 'identity' }]);
+  // Nothing of the owner's stays; the sitter's own good /api/meta is kept although the plant list failed.
+  expect(h.db.all('SELECT resource FROM cached_care ORDER BY resource')).toEqual([{ resource: 'identity' }, { resource: 'meta' }]);
 });
 
 test('logout wipes the cache, and a read that returns after the wipe is ignored', async () => {
@@ -477,4 +478,19 @@ test('at start a replacement the process left half written (its .part file) goes
   new PhotoCache(db, disk, s.api as never, () => false, () => owner, 16);
   expect([...files.keys()]).toEqual(['m1.owner/a.thumb.jpg']);
   expect(await first.load(owner, 'a')).toBe('file:///cache/photos/m1.owner/a.thumb.jpg');
+});
+
+test('two loads of the same photo at once share one download and both get the file', async () => {
+  const db = nodeDb();
+  const { disk } = memoryDisk();
+  const s = server();
+  let release!: () => void;
+  s.route('/api/photos/a/display', () => new Promise((resolve) => { release = () => resolve({ body: base64Of(8) }); }));
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  const first = photos.load(owner, 'a', 'display');
+  const second = photos.load(owner, 'a', 'display');
+  await new Promise((resolve) => setImmediate(resolve));
+  release();
+  expect(await Promise.all([first, second])).toEqual(['file:///cache/photos/m1.owner/a.display.jpg', 'file:///cache/photos/m1.owner/a.display.jpg']);
+  expect(s.seen.filter((path) => path === '/api/photos/a/display')).toHaveLength(1);
 });

@@ -234,14 +234,19 @@ export function MoreRoot() {
   );
 }
 
+function lastServerVersion(deps: { serverVersion: string | null; serverVersionAt: number | null }, care: { meta: string | null; metaReadAt: number | null }) {
+  const cached = cachedServerVersion(care.meta);
+  if (deps.serverVersion && (!cached || (deps.serverVersionAt ?? 0) > (care.metaReadAt ?? 0))) return deps.serverVersion;
+  return cached;
+}
+
 export function AboutRoute() {
   const deps = useDeps();
   const care = useCare();
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} testID="about-page" {...useSavedScroll()}>
-      {/* W5a-P10: the last /api/meta read. Every refresh saves it; the session's own read (the update check) is the
-          fallback before any refresh has. */}
-      <AboutPage appVersion={deps.appVersion} serverVersion={cachedServerVersion(care.meta) ?? deps.serverVersion} onCopyDiagnostics={deps.copyDiagnostics} />
+      {/* W5a-P10: the version from the last /api/meta read, the cache's (every refresh) or the update check's. */}
+      <AboutPage appVersion={deps.appVersion} serverVersion={lastServerVersion(deps, care)} onCopyDiagnostics={deps.copyDiagnostics} />
     </ScrollView>
   );
 }
@@ -255,7 +260,8 @@ export function PlantPage() {
   // The plant's own read (fresh or cached) is what the page shows; until there is one, the current list row is,
   // so a list refreshed while the page is open shows at once.
   const [detail, setDetail] = useState<Plant | null>(null);
-  const plant = detail ?? parsePlants(care.plants).find((row) => row.id === route.params.id) ?? null;
+  const own = detail?.id === route.params.id ? detail : null;
+  const plant = own ?? parsePlants(care.plants).find((row) => row.id === route.params.id) ?? null;
   const [cover, setCover] = useState<{ id: string; uri: string | null } | null>(null);
   const [returned, setReturned] = useState(0);
   // W6-P22: the plant reads each time the page is shown, and while shown when the app comes back to the
@@ -292,7 +298,7 @@ export function PlantPage() {
   useEffect(() => { navigation.setOptions({ title: plant?.name ?? 'Plant' }); }, [navigation, plant?.name]);
   const writer = care.member?.role === 'owner' || care.member?.role === 'family';
   return (
-    <ScrollView testID={`plant-${route.params.id}`} contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView testID={`plant-${route.params.id}`} contentContainerStyle={{ padding: 16, gap: 12 }} {...useSavedScroll()}>
       <View style={{ aspectRatio: 4 / 3, backgroundColor: colors.surfaceVariant }}>
         {coverUri && <Image source={{ uri: coverUri }} cachePolicy="memory" style={{ flex: 1 }} accessibilityLabel={`Photo of ${plant?.name ?? 'the plant'}`} />}
       </View>

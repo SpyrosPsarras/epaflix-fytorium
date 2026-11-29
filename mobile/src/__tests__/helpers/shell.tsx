@@ -7,7 +7,7 @@ import { CareCache, type Member } from '../../data/cache';
 import { createRepository } from '../../data/repository';
 import type { PhotoCache } from '../../data/photos';
 import { Drafts } from '../../data/drafts';
-import { DepsProvider } from '../../shell/context';
+import { DepsProvider, type AppDeps } from '../../shell/context';
 import { ShellProvider, useShell } from '../../shell/guards';
 import { Shell, navigation } from '../../shell/Shell';
 import { nodeDb } from './nodeDb';
@@ -61,7 +61,7 @@ export async function setup(member: Member = owner) {
   let shell: ReturnType<typeof useShell> | null = null;
   function Capture() { shell = useShell(); return null; }
   const logout = jest.fn();
-  const deps = { care, photos, drafts, appVersion: '2.0.0', serverVersion: '1.9.0', online: true, busy: false, logout, copyDiagnostics: jest.fn(), moveTaskToBack: () => { moved += 1; },
+  const deps: AppDeps = { care, photos, drafts, appVersion: '2.0.0', serverVersion: '1.9.0', serverVersionAt: 0, online: true, busy: false, logout, copyDiagnostics: jest.fn(), moveTaskToBack: () => { moved += 1; },
     setBackHandled: (value: boolean) => { handlesBack = value; } };
   let subscriptions = 0;
   const subscribeOpenHome = (listener: () => void) => { subscriptions += 1; homes.add(listener); return () => { homes.delete(listener); }; };
@@ -98,6 +98,8 @@ export async function setup(member: Member = owner) {
     },
     setDisplayName: (value: unknown) => { displayName = value; },
     setServerVersion: (value: string) => { serverVersion = value; },
+    // The update check's own /api/meta read, as the session holds it.
+    setSessionVersion: (value: string, at: number) => { deps.serverVersion = value; deps.serverVersionAt = at; },
     care,
     shell: () => shell!,
     openHome: () => act(() => homes.forEach((listener) => listener())),

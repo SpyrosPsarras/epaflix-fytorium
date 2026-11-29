@@ -923,3 +923,28 @@ test('W5a-P10: About shows the version from the last /api/meta read', async () =
   await act(async () => { await h.care.refresh(); });
   expect(screen.getByText('Server 2.0.0')).toBeTruthy();
 });
+
+test('W5a-P10: About keeps a good /api/meta when the task lists fail, and shows the update check read when newer', async () => {
+  const h = await setup();
+  h.fail('/api/tasks', true);
+  h.setServerVersion('2.0.0');
+  await act(async () => { await h.care.refresh(); });
+  await press(tab('More'));
+  await press(screen.getByText('About'));
+  expect(screen.getByText('Server 2.0.0')).toBeTruthy();
+  await systemBack();
+  h.setSessionVersion('2.1.0', Date.now() + 60_000);
+  await press(screen.getByText('About'));
+  expect(screen.getByText('Server 2.1.0')).toBeTruthy();
+});
+
+test('W6-P4: the plant page keeps its scroll after Android recreated the activity', async () => {
+  const h = await setup();
+  await press(within(screen.getByTestId('today-root')).getByText('Synthetic fern'));
+  await fireEvent(screen.getByTestId('plant-p1'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 70 } } });
+  const saved = h.states.at(-1)!;
+  await h.view.unmount();
+  const restored = await render(h.tree(saved));
+  expect(screen.getByTestId('plant-p1').props.contentOffset).toEqual({ x: 0, y: 70 });
+  await restored.unmount();
+});

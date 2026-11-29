@@ -21,6 +21,9 @@ const decodedSize = (base64: string) => Math.floor((base64.length * 3) / 4) - (b
 export class PhotoCache {
   private generation = 0;
   private clock: number;
+  // One load per photo at a time, as Kotlin's put is synchronised: a second caller shares the first's answer,
+  // so two writes never race for the same file.
+  private readonly loading = new Map<string, Promise<string | null>>();
 
   constructor(
     private readonly db: Db,
@@ -50,8 +53,17 @@ export class PhotoCache {
     this.trim();
   }
 
-  async load(member: Member, photoId: string, variant: Variant = 'thumb'): Promise<string | null> {
-    if (!SAFE_ID.test(photoId) || (variant !== 'thumb' && variant !== 'display')) throw new Error('Invalid photo');
+  load(member: Member, photoId: string, variant: Variant = 'thumb'): Promise<string | null> {
+    if (!SAFE_ID.test(photoId) || (variant !== 'thumb' && variant !== 'display')) return Promise.reject(new Error('Invalid photo'));
+    const shared = `${this.generation}|${memberKey(member)}/${photoId}/${variant}`;
+    const pending = this.loading.get(shared);
+    if (pending) return pending;
+    const started = this.loadOnce(member, photoId, variant).finally(() => this.loading.delete(shared));
+    this.loading.set(shared, started);
+    return started;
+  }
+
+  private async loadOnce(member: Member, photoId: string, variant: Variant): Promise<string | null> {
     if (!sameMember(this.bound(), member)) return null;
     const folder = memberKey(member);
     const key = `${folder}/${photoId}/${variant}`;
