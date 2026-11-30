@@ -62,7 +62,7 @@ export class PhotoCache {
     // Callers that joined a load which then failed (a timeout from before a reconnect) share one more load, and
     // only in the cache generation they joined in: a wipe meanwhile ends them with nothing.
     const again = () => (this.generation === generation ? this.share(member, photoId, variant) : null);
-    return pending.then((uri) => uri ?? again(), again);
+    return pending.then((uri) => (uri && this.generation === generation ? uri : again()), again);
   }
 
   private sharedKey(member: Member, photoId: string, variant: Variant) {
@@ -74,7 +74,11 @@ export class PhotoCache {
     const shared = this.sharedKey(member, photoId, variant);
     const pending = this.loading.get(shared);
     if (pending) return pending;
-    const started = this.loadOnce(member, photoId, variant).finally(() => this.loading.delete(shared));
+    const generation = this.generation;
+    // A wipe after the file was placed but before its callers hear back removed that file: they get nothing.
+    const started = this.loadOnce(member, photoId, variant)
+      .then((uri) => (this.generation === generation ? uri : null))
+      .finally(() => this.loading.delete(shared));
     this.loading.set(shared, started);
     return started;
   }

@@ -9,7 +9,7 @@ test('iOS defines the refresh task before a signed-in start schedules it, and a 
     jest.doMock('expo-background-task', () => ({ BackgroundTaskResult: { Success: 1 } }));
     jest.doMock('../diagnostics', () => ({ record: () => undefined }));
     jest.doMock('../crash', () => ({ installCrashHandler: () => undefined }));
-    jest.doMock('../refresh', () => ({ refreshInBackground: async () => { order.push('refresh'); } }));
+    jest.doMock('../refresh', () => ({ refreshInBackground: async (options: unknown) => { order.push(`refresh ${JSON.stringify(options)}`); } }));
     jest.doMock('../services', () => ({
       BACKGROUND_TASK: 'task', care: {}, background: {}, credentials: { tokens: () => ({}) },
       connection: { probe: async () => { order.push('probe'); } },
@@ -20,5 +20,6 @@ test('iOS defines the refresh task before a signed-in start schedules it, and a 
   });
   expect(order).toEqual(['headless', 'define', 'start true', 'root']);
   await task!();
-  expect(order.slice(4)).toEqual(['probe', 'refresh']);
+  // The wake joins the refresh its probe may have started instead of asking for a second one.
+  expect(order.slice(4)).toEqual(['probe', 'refresh {"join":true}']);
 });

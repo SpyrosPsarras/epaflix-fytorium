@@ -627,3 +627,34 @@ test('a joining refresh waits for the one running and asks for no second pass', 
   await Promise.all([running, joined]);
   expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(1);
 });
+
+test('a role change that arrives after the phone went offline keeps Offline', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: (reply: Partial<RawResponse>) => void;
+  h.route('/api/me', () => new Promise((resolve) => { release = resolve; }));
+  const held = new Promise<void>(() => undefined);
+  h.route('/api/tasks?view=today', () => held as never);
+  const refresh = h.repository.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.setOnline(false);
+  h.repository.connectivityChanged(false);
+  release({ body: identity('m1', 'sitter') });
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(h.repository.get()).toMatchObject({ member: { role: 'sitter' }, offline: true });
+  void refresh;
+});
+
+test('a wipe after a photo is placed but before its callers hear back gives them nothing', async () => {
+  const db = nodeDb();
+  const { disk, files, onNextWritten } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/display', () => ({ body: base64Of(3) }));
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  const first = photos.load(owner, 'a', 'display');
+  const joined = photos.load(owner, 'a', 'display');
+  onNextWritten(() => queueMicrotask(() => queueMicrotask(() => photos.wipe())));
+  expect(await first).toBeNull();
+  expect(await joined).toBeNull();
+  expect(files.size).toBe(0);
+});

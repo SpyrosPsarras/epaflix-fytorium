@@ -173,7 +173,8 @@ export function createRepository(deps: Deps) {
         generation += 1;
         epoch = generation;
         deps.onMemberChanged(member);
-        set({ ...empty(false), member, identity, busy: true });
+        // The new member starts empty, but a phone that went offline meanwhile still shows Offline.
+        set({ ...empty(!deps.online()), member, identity, busy: true });
       }
       // The plant list's own outcome is ordered with the list-only reads; the task lists and meta fail as before.
       const ticket = ++listReads;
