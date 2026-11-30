@@ -27,7 +27,7 @@ export function loginError(code: string): string {
 
 const OFFLINE = "Can't reach Fytorium. Check the connection and try again.";
 
-type Deps = { api: Api; loggedIn(): boolean; appVersion: string; ready(): boolean; onLoggedIn(): void; onStopCleared?(): void };
+type Deps = { api: Api; loggedIn(): boolean; appVersion: string; ready(): boolean; onLoggedIn(): void; onCheckAgain?(): void };
 
 export function createSession(deps: Deps) {
   let state: SessionState = {
@@ -55,16 +55,12 @@ export function createSession(deps: Deps) {
     let required: boolean | null = null;
     if (response.status === 426) required = true;
     else if (response.status >= 200 && response.status < 300) required = requiresUpdate(response.status, response.body, deps.appVersion);
-    const cleared = state.updateRequired && required === false;
     if (required !== null) {
       set({
         updateRequired: required, minAppVersion: minimum ?? state.minAppVersion,
         ...(server ? { serverVersion: server, serverVersionAt: Date.now() } : {}),
       });
     }
-    // Any check that clears the stop (Check again or the recheck after a 426) runs the reads it blocked.
-    if (cleared) deps.onStopCleared?.();
-    return cleared;
   }
 
   function work(action: () => Promise<void>, offline = OFFLINE) {
@@ -146,10 +142,11 @@ export function createSession(deps: Deps) {
     },
     checkAgain(checkedAt: () => string) {
       work(async () => {
-        const cleared = await checkVersionNow();
+        await checkVersionNow();
         if (state.updateRequired) set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
-        // The version is fine but the stop may still be up for the data (a read got 426 and has not succeeded since).
-        else if (!cleared) deps.onStopCleared?.();
+        // Each Check again also retries the data reads (Kotlin onCheckAgain, W5a-P12); the automatic recheck after
+        // a 426 does not, so a server whose data routes and /api/meta disagree cannot make the app loop.
+        deps.onCheckAgain?.();
       }, 'Checking needs a connection.');
     },
     copyDiagnostics(appVersion: string): string {

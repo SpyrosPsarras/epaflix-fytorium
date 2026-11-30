@@ -770,3 +770,48 @@ test('a data read that gets 426 keeps the update stop until a full refresh succe
   await h.repository.refresh();
   expect(h.repository.get().updateRequired).toBe(false);
 });
+
+test('a full refresh whose plant list fails counts as failed, so a repeat online report retries it', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.route('/api/plants', () => ({ status: 503 }));
+  await h.repository.refresh();
+  h.route('/api/plants', () => ({ body: PLANTS }));
+  await h.repository.refreshPlants();
+  await h.repository.refresh('ifFailed');
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(3);
+});
+
+test('the data side of the update stop survives a role change and any 426 in the batch or on a plant page raises it', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.route('/api/tasks?view=today', () => ({ status: 503 }));
+  h.route('/api/tasks?view=upcoming', () => ({ status: 426, body: '{"error":"update_required"}' }));
+  await h.repository.refresh();
+  expect(h.repository.get().updateRequired).toBe(true);
+  h.route('/api/me', () => ({ body: identity('m1', 'sitter') }));
+  h.route('/api/tasks?view=upcoming', () => ({ body: UPCOMING }));
+  await h.repository.refresh();
+  expect(h.repository.get()).toMatchObject({ member: { role: 'sitter' }, updateRequired: true });
+  h.route('/api/tasks?view=today', () => ({ body: TODAY }));
+  await h.repository.refresh();
+  expect(h.repository.get().updateRequired).toBe(false);
+  h.route('/api/plants/p1', () => ({ status: 426, body: '{"error":"update_required"}' }));
+  await h.repository.plant('p1');
+  expect(h.repository.get().updateRequired).toBe(true);
+});
+
+test('a full refresh that began before a newer 426 does not lift the stop', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: (reply: Partial<RawResponse>) => void;
+  h.route('/api/tasks?view=upcoming', () => new Promise((resolve) => { release = resolve; }));
+  const full = h.repository.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.route('/api/plants', () => ({ status: 426, body: '{"error":"update_required"}' }));
+  await h.repository.refreshPlants();
+  expect(h.repository.get().updateRequired).toBe(true);
+  release({ body: UPCOMING });
+  await full;
+  expect(h.repository.get().updateRequired).toBe(true);
+});

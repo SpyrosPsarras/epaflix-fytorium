@@ -98,6 +98,7 @@ export function createRepository(deps: Deps) {
   let retryIfFailed = false;
   // Whether the last full refresh failed, apart from the status line, which a plant-list-only read can clear.
   let lastFullFailed = false;
+  let stops = 0;
   // The newest read per plant; an older one that answers later is ignored.
   const plantReads = new Map<string, number>();
   let reads = 0;
@@ -150,7 +151,16 @@ export function createRepository(deps: Deps) {
     });
   }
 
+  // Every data read's 426 for the current binding raises the data side of the update stop, whichever error the
+  // status line then shows; `stops` lets a full refresh that began before it leave the stop up.
+  function noteStop(error: unknown, epoch: number) {
+    if (epoch !== generation || !(error instanceof ApiFailure) || error.status !== 426) return;
+    stops += 1;
+    set({ updateRequired: true });
+  }
+
   function failed(error: unknown, epoch: number) {
+    noteStop(error, epoch);
     if (epoch !== generation) return;
     // Offline when the phone has no validated network; otherwise a failed request or a 5xx means Fytorium isn't responding.
     const offline = !deps.online();
@@ -159,7 +169,6 @@ export function createRepository(deps: Deps) {
     set({
       offline: offline || unavailable ? offline : state.offline,
       serverUnavailable: offline || unavailable ? unavailable : state.serverUnavailable,
-      ...(status === 426 ? { updateRequired: true } : {}),
       message: status !== null && status < 500 && status !== 426 ? (error as Error).message : null,
     });
   }
@@ -167,6 +176,7 @@ export function createRepository(deps: Deps) {
   async function refreshOnce() {
     loadCached();
     let epoch = generation;
+    const stopsAtStart = stops;
     set({ busy: true, message: null });
     try {
       if (!deps.online()) throw new NetworkError('Offline');
@@ -181,8 +191,9 @@ export function createRepository(deps: Deps) {
         // A new binding ends every read started for the one before; only this refresh carries on under the new one.
         generation += 1;
         epoch = generation;
-        // The new member starts empty, but a phone that went offline meanwhile still shows Offline.
-        set({ ...empty(!deps.online()), member, identity, busy: true });
+        // The new member starts empty, but a phone that went offline meanwhile still shows Offline, and an update
+        // stop stays until a full refresh succeeds (Kotlin keeps updateRequired across the rebind).
+        set({ ...empty(!deps.online()), member, identity, busy: true, updateRequired: state.updateRequired });
       }
       // The plant list's own outcome is ordered with the list-only reads; the task lists and meta fail as before.
       const ticket = ++listReads;
@@ -201,10 +212,13 @@ export function createRepository(deps: Deps) {
         readPlantList(ticket).then((list) => ({ list }), (error: unknown) => ({ error })), settle(metaSaved),
       ]);
       if (epoch !== generation) return;
+      for (const result of [todayRead, upcomingRead, metaRead, listed]) if ('error' in result) noteStop(result.error, epoch);
       for (const result of [todayRead, upcomingRead, metaRead]) if ('error' in result) throw result.error;
       const [today, upcoming, meta] = [todayRead, upcomingRead, metaRead].map((result) => (result as { json: string }).json);
       checked(today, SHAPES.tasks); checked(upcoming, SHAPES.tasks); checked(meta, SHAPES.meta);
       if ('error' in listed) {
+        // Nothing of this refresh was saved, so it failed, whichever plant-list read owns the status line.
+        lastFullFailed = true;
         if (newestStatus(ticket)) failed(listed.error, epoch);
         return;
       }
@@ -213,7 +227,10 @@ export function createRepository(deps: Deps) {
       loadCached();
       // The data is new, but a connection lost while it was on its way still shows as Offline; a newer list
       // answer that failed keeps its warning.
-      set({ offline: !deps.online(), updateRequired: false, ...(newest ? { serverUnavailable: false, message: null } : {}) });
+      set({
+        offline: !deps.online(), updateRequired: stops === stopsAtStart ? false : state.updateRequired,
+        ...(newest ? { serverUnavailable: false, message: null } : {}),
+      });
       lastFullFailed = false;
     } catch (error) {
       lastFullFailed = true;
@@ -286,9 +303,10 @@ export function createRepository(deps: Deps) {
         try {
           const json = checked(await read(`/api/plants/${id}`), isPlant(id));
           if (epoch === generation && plantReads.get(id) === ticket) deps.cache.save(member, { [resource]: json }, now());
-        } catch {
+        } catch (error) {
           // A plant page's failed read stays with that page (Kotlin plantFailed); the shared status line belongs to
-          // the list reads, so a page closed meanwhile cannot put a warning on Today or Find.
+          // the list reads, so a page closed meanwhile cannot put a warning on Today or Find. A 426 still stops.
+          noteStop(error, epoch);
         }
       }
       return epoch === generation && sameMember(state.member, member) ? deps.cache.get(member, resource) : null;

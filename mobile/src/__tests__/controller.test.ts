@@ -34,7 +34,7 @@ function harness({ ready = true } = {}) {
     },
   } as unknown as Api;
   const stopCleared = jest.fn();
-  const session = createSession({ api, appVersion: '2.0.0', loggedIn: () => loggedIn, ready: () => ready, onLoggedIn: () => undefined, onStopCleared: stopCleared });
+  const session = createSession({ api, appVersion: '2.0.0', loggedIn: () => loggedIn, ready: () => ready, onLoggedIn: () => undefined, onCheckAgain: stopCleared });
   return {
     session, logins, metas, stopCleared,
     holdLogin() { release = () => undefined; },
@@ -127,7 +127,7 @@ test('tapping Log in while an earlier wipe cannot finish says why and opens no b
   await expect(h.session.loginUrl()).resolves.toBe('https://fytorium.test/auth/login');
 });
 
-test('Check again that clears the stop asks for the data reads the stop blocked; one that keeps it does not', async () => {
+test('every Check again also retries the data reads, whether the stop stays or clears (Kotlin onCheckAgain)', async () => {
   const h = harness();
   h.metas.push({ status: 200, body: '{"minAppVersion":"3.1.0"}' });
   h.session.updateRequired('3.1.0');
@@ -135,21 +135,21 @@ test('Check again that clears the stop asks for the data reads the stop blocked;
   h.metas.push({ status: 200, body: '{"minAppVersion":"3.1.0"}' });
   h.session.checkAgain(() => '10:00');
   await settle();
-  expect(h.stopCleared).not.toHaveBeenCalled();
+  expect(h.stopCleared).toHaveBeenCalledTimes(1);
   h.metas.push({ status: 200, body: '{"minAppVersion":"1.0.0"}' });
   h.session.checkAgain(() => '10:01');
   await settle();
   expect(h.session.get().updateRequired).toBe(false);
-  expect(h.stopCleared).toHaveBeenCalledTimes(1);
+  expect(h.stopCleared).toHaveBeenCalledTimes(2);
 });
 
-test('the recheck after a 426 that finds the version fine lifts the stop and asks for the blocked reads', async () => {
+test('the recheck after a 426 that finds the version fine lifts its stop but reads no data, so it cannot loop', async () => {
   const h = harness();
   h.metas.push({ status: 200, body: '{"minAppVersion":"1.0.0"}' });
   h.session.updateRequired('3.1.0');
   await settle();
   expect(h.session.get().updateRequired).toBe(false);
-  expect(h.stopCleared).toHaveBeenCalledTimes(1);
+  expect(h.stopCleared).not.toHaveBeenCalled();
 });
 
 test('Check again with the version already fine still asks for the reads, for a stop the data keeps up', async () => {
