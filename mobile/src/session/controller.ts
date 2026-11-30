@@ -141,12 +141,14 @@ export function createSession(deps: Deps) {
       recheck();
     },
     checkAgain(checkedAt: () => string) {
+      if (state.busy) return;
+      // Each accepted Check again also retries the data reads, beside the version check and whatever it answers
+      // (Kotlin onCheckAgain, W5a-P12); the automatic recheck after a 426 does not, so a server whose data routes
+      // and /api/meta disagree cannot make the app loop.
+      deps.onCheckAgain?.();
       work(async () => {
         await checkVersionNow();
         if (state.updateRequired) set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
-        // Each Check again also retries the data reads (Kotlin onCheckAgain, W5a-P12); the automatic recheck after
-        // a 426 does not, so a server whose data routes and /api/meta disagree cannot make the app loop.
-        deps.onCheckAgain?.();
       }, 'Checking needs a connection.');
     },
     copyDiagnostics(appVersion: string): string {

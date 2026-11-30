@@ -815,3 +815,35 @@ test('a full refresh that began before a newer 426 does not lift the stop', asyn
   await full;
   expect(h.repository.get().updateRequired).toBe(true);
 });
+
+test('an older plant-list 426 raises the data stop although a newer read answered first', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: (reply: Partial<RawResponse>) => void;
+  let first = true;
+  h.route('/api/plants', () => {
+    if (!first) return { body: PLANTS };
+    first = false;
+    return new Promise((resolve) => { release = resolve; });
+  });
+  const older = h.repository.refreshPlants();
+  await new Promise((resolve) => setImmediate(resolve));
+  await h.repository.refreshPlants();
+  release({ status: 426, body: '{"error":"update_required"}' });
+  await older;
+  expect(h.repository.get().updateRequired).toBe(true);
+});
+
+test('a 426 in a full refresh raises the data stop as it answers, before slower reads of the batch end', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: (reply: Partial<RawResponse>) => void;
+  h.route('/api/tasks?view=today', () => new Promise((resolve) => { release = resolve; }));
+  h.route('/api/tasks?view=upcoming', () => ({ status: 426, body: '{"error":"update_required"}' }));
+  const refresh = h.repository.refresh();
+  for (let tick = 0; tick < 5; tick += 1) await new Promise((resolve) => setImmediate(resolve));
+  expect(h.repository.get().updateRequired).toBe(true);
+  release({ body: TODAY });
+  await refresh;
+  expect(h.repository.get().updateRequired).toBe(true);
+});

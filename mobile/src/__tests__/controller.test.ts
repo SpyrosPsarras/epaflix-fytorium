@@ -159,3 +159,13 @@ test('Check again with the version already fine still asks for the reads, for a 
   await settle();
   expect(h.stopCleared).toHaveBeenCalledTimes(1);
 });
+
+test('Check again retries the data reads even when the version check cannot reach Fytorium, once per accepted tap', async () => {
+  const h = harness();
+  h.metas.push('offline');
+  h.session.checkAgain(() => '10:00');
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  expect(h.stopCleared).toHaveBeenCalledTimes(1);
+  expect(h.session.get().message).toBe('Checking needs a connection.');
+});

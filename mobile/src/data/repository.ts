@@ -197,7 +197,8 @@ export function createRepository(deps: Deps) {
       }
       // The plant list's own outcome is ordered with the list-only reads; the task lists and meta fail as before.
       const ticket = ++listReads;
-      const settle = (reply: Promise<string>) => reply.then((json) => ({ json }), (error: unknown) => ({ error }));
+      // Each read's 426 raises the data stop as it answers, not when the slowest read of the batch ends.
+      const settle = (reply: Promise<string>) => reply.then((json) => ({ json }), (error: unknown) => { noteStop(error, epoch); return { error }; });
       // A good /api/meta is saved when it answers, with that time, even if the task lists then fail, so About
       // shows the version last read (W5a-P10) and can tell it from the update check's.
       const metaSaved = read('/api/meta').then((json) => {
@@ -209,10 +210,9 @@ export function createRepository(deps: Deps) {
       });
       const [todayRead, upcomingRead, listed, metaRead] = await Promise.all([
         settle(read('/api/tasks', { view: 'today' })), settle(read('/api/tasks', { view: 'upcoming' })),
-        readPlantList(ticket).then((list) => ({ list }), (error: unknown) => ({ error })), settle(metaSaved),
+        readPlantList(ticket).then((list) => ({ list }), (error: unknown) => { noteStop(error, epoch); return { error }; }), settle(metaSaved),
       ]);
       if (epoch !== generation) return;
-      for (const result of [todayRead, upcomingRead, metaRead, listed]) if ('error' in result) noteStop(result.error, epoch);
       for (const result of [todayRead, upcomingRead, metaRead]) if ('error' in result) throw result.error;
       const [today, upcoming, meta] = [todayRead, upcomingRead, metaRead].map((result) => (result as { json: string }).json);
       checked(today, SHAPES.tasks); checked(upcoming, SHAPES.tasks); checked(meta, SHAPES.meta);
@@ -280,6 +280,8 @@ export function createRepository(deps: Deps) {
         loadCached();
         if (newestStatus(ticket)) set({ offline: !deps.online(), serverUnavailable: false, message: null });
       } catch (error) {
+        // A 426 raises the data stop whatever its order; the ticket decides only who owns the status line.
+        noteStop(error, epoch);
         if (newestStatus(ticket)) failed(error, epoch);
       }
     },
