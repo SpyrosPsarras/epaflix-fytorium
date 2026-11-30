@@ -60,3 +60,12 @@ test('the probe is one plain GET /api/meta through the transport, with no token 
     method: 'GET', url: 'https://fytorium.test/api/meta', headers: { 'X-App-Version': '2.0.0', Accept: 'application/json' },
   });
 });
+
+test('the reconnect steps run when the network comes back, not for an online report that changes nothing', () => {
+  const h = setup(async () => ({ status: 200 }));
+  h.connection.report(true);
+  h.connection.report(false);
+  h.connection.report(true);
+  h.connection.report(true);
+  expect(h.events).toEqual(['lost', 'back']);
+});

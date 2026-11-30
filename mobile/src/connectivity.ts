@@ -23,7 +23,10 @@ export function createConnectivity(deps: {
     const changed = next !== online;
     online = next;
     if (changed) listeners.forEach((listener) => listener());
-    if (next) deps.onBack(); else deps.onLost();
+    // The reconnect steps run when the network comes back, as Kotlin refreshes on onAvailable; an online report
+    // that changes nothing (the first one at launch, a detail change) runs none.
+    if (next && changed) deps.onBack();
+    if (!next) deps.onLost();
   };
   return {
     online: () => online,

@@ -77,8 +77,8 @@ export class PhotoCache {
     const generation = this.generation;
     // A wipe after the file was placed but before its callers hear back removed that file: they get nothing.
     const started = this.loadOnce(member, photoId, variant)
-      .then((uri) => (this.generation === generation ? uri : null))
-      .finally(() => this.loading.delete(shared));
+      .finally(() => this.loading.delete(shared))
+      .then((uri) => (this.generation === generation ? uri : null));
     this.loading.set(shared, started);
     return started;
   }

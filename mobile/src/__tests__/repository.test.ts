@@ -645,16 +645,32 @@ test('a role change that arrives after the phone went offline keeps Offline', as
   void refresh;
 });
 
-test('a wipe after a photo is placed but before its callers hear back gives them nothing', async () => {
+test('a wipe after a photo is placed but before its callers hear back gives them nothing, at any step', async () => {
+  // A wipe queued this many microtasks after the file took its name, through the load's own clean-up.
+  for (const steps of [2, 3, 4]) {
+    const db = nodeDb();
+    const { disk, files, onNextWritten } = memoryDisk();
+    const s = server();
+    s.route('/api/photos/a/display', () => ({ body: base64Of(3) }));
+    const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+    const first = photos.load(owner, 'a', 'display');
+    const joined = photos.load(owner, 'a', 'display');
+    const later = (count: number, run: () => void): void => (count === 0 ? run() : queueMicrotask(() => later(count - 1, run)));
+    onNextWritten(() => later(steps, () => photos.wipe()));
+    expect({ steps, first: await first, joined: await joined, files: files.size }).toEqual({ steps, first: null, joined: null, files: 0 });
+  }
+});
+
+test('a wipe right after a cached photo is found gives its callers nothing', async () => {
   const db = nodeDb();
-  const { disk, files, onNextWritten } = memoryDisk();
+  const { disk } = memoryDisk();
   const s = server();
   s.route('/api/photos/a/display', () => ({ body: base64Of(3) }));
   const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+  await photos.load(owner, 'a', 'display');
   const first = photos.load(owner, 'a', 'display');
   const joined = photos.load(owner, 'a', 'display');
-  onNextWritten(() => queueMicrotask(() => queueMicrotask(() => photos.wipe())));
+  queueMicrotask(() => photos.wipe());
   expect(await first).toBeNull();
   expect(await joined).toBeNull();
-  expect(files.size).toBe(0);
 });
