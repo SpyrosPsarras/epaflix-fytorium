@@ -61,8 +61,10 @@ export class PhotoCache {
     if (!pending) return this.share(member, photoId, variant);
     // Callers that joined a load which then failed (a timeout from before a reconnect) share one more load, and
     // only in the cache generation they joined in: a wipe meanwhile ends them with nothing.
-    const again = () => (this.generation === generation ? this.share(member, photoId, variant) : null);
-    return pending.then((uri) => (uri && this.generation === generation ? uri : again()), again);
+    const current = (uri: string | null) => (this.generation === generation ? uri : null);
+    const again = () => (this.generation === generation ? this.share(member, photoId, variant).then(current) : null);
+    // The last check runs when the caller's own result settles; a wipe after that is past what code here can see.
+    return pending.then((uri) => (uri && this.generation === generation ? uri : again()), again).then(current);
   }
 
   private sharedKey(member: Member, photoId: string, variant: Variant) {

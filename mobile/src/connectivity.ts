@@ -12,20 +12,31 @@ export function createConnectivity(deps: {
   request(): Promise<unknown>;
   // The network came back: the same steps for a NetInfo event and for a probe that got an answer.
   onBack(): void;
+  // Online on another network than before (Wi-Fi to mobile data): Kotlin refreshes when a new default network
+  // becomes available (onAvailable).
+  onNetworkChanged?(): void;
+  // An online report for the same network: Kotlin's recheck refreshes on these too, so the app retries a read
+  // that failed, without a second read when all is well.
+  onStillOnline?(): void;
   onLost(): void;
 }) {
   let online = true;
+  let network: string | undefined;
   // Counts reports, so a probe answer that comes after a newer report is ignored.
   let reports = 0;
   const listeners = new Set<() => void>();
-  const report = (next: boolean) => {
+  const report = (next: boolean, on?: string) => {
     reports += 1;
     const changed = next !== online;
+    const switched = network !== undefined && on !== undefined && on !== network;
     online = next;
+    if (on !== undefined) network = on;
     if (changed) listeners.forEach((listener) => listener());
-    // The reconnect steps run when the network comes back, as Kotlin refreshes on onAvailable; an online report
-    // that changes nothing (the first one at launch, a detail change) runs none.
+    // The reconnect steps (push, a read of the shown page) run when the network comes back from offline, as
+    // Kotlin's page reload does; an online report that changes nothing, such as a network switch, runs onStillOnline.
     if (next && changed) deps.onBack();
+    else if (next && switched) deps.onNetworkChanged?.();
+    else if (next) deps.onStillOnline?.();
     if (!next) deps.onLost();
   };
   return {

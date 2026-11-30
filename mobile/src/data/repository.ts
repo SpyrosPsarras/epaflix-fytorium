@@ -168,11 +168,13 @@ export function createRepository(deps: Deps) {
       let member: Member;
       try { member = parseMember(identity); } catch { throw new BadReply('Fytorium sent a reply this app cannot read.'); }
       if (epoch !== generation) return;
+      // The old member's photos, drafts and pages go before the new member is bound, so a process ended in between
+      // leaves the old binding, and the next refresh cleans up and binds again.
+      if (!sameMember(deps.cache.member(), member)) deps.onMemberChanged(member);
       if (deps.cache.bind(identity)) {
         // A new binding ends every read started for the one before; only this refresh carries on under the new one.
         generation += 1;
         epoch = generation;
-        deps.onMemberChanged(member);
         // The new member starts empty, but a phone that went offline meanwhile still shows Offline.
         set({ ...empty(!deps.online()), member, identity, busy: true });
       }

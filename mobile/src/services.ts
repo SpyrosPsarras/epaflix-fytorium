@@ -79,6 +79,8 @@ export const connection = createConnectivity({
     if (credentials.tokens()) void care.refresh();
     care.returned();
   },
+  onNetworkChanged: () => { if (credentials.tokens()) void care.refresh(); },
+  onStillOnline: () => { if (credentials.tokens() && care.get().serverUnavailable) void care.refresh(); },
   onLost: () => care.connectivityChanged(false),
 });
 

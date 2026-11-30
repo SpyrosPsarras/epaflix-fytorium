@@ -674,3 +674,40 @@ test('a wipe right after a cached photo is found gives its callers nothing', asy
   expect(await first).toBeNull();
   expect(await joined).toBeNull();
 });
+
+test('a role change cleans up the old member before the new one is bound', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  const boundWhenCleaned: (Member | null)[] = [];
+  const repository = createRepository({ api: h.api as never, cache: h.cache, online: () => true, onMemberChanged: () => boundWhenCleaned.push(h.cache.member()) });
+  repository.restore();
+  h.route('/api/me', () => ({ body: identity('m1', 'sitter') }));
+  await repository.refresh();
+  expect(boundWhenCleaned).toEqual([{ id: 'm1', role: 'owner' }]);
+  expect(h.cache.member()).toEqual({ id: 'm1', role: 'sitter' });
+});
+
+test('a joined caller whose shared retry succeeds gets nothing if a wipe lands before it hears back, at any step', async () => {
+  // Every step up to the joined caller's own result settling (8); from step 9 the result is out, and what the
+  // caller does with it is past what the cache can see.
+  for (let steps = 2; steps <= 8; steps += 1) {
+    const db = nodeDb();
+    const { disk, files, onNextWritten } = memoryDisk();
+    const s = server();
+    let release!: () => void;
+    let first = true;
+    s.route('/api/photos/a/display', () => {
+      if (!first) return { body: base64Of(3) };
+      first = false;
+      return new Promise((resolve) => { release = () => resolve({ status: 503 }); });
+    });
+    const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner);
+    const started = photos.load(owner, 'a', 'display');
+    const joined = photos.load(owner, 'a', 'display');
+    await new Promise((resolve) => setImmediate(resolve));
+    const later = (count: number, run: () => void): void => (count === 0 ? run() : queueMicrotask(() => later(count - 1, run)));
+    onNextWritten(() => later(steps, () => photos.wipe()));
+    release();
+    expect({ steps, started: await started, joined: await joined, files: files.size }).toEqual({ steps, started: null, joined: null, files: 0 });
+  }
+});

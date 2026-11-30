@@ -2,7 +2,10 @@ import { createConnectivity, metaProbe } from '../connectivity';
 
 function setup(answer: () => Promise<unknown>) {
   const events: string[] = [];
-  const connection = createConnectivity({ request: answer, onBack: () => events.push('back'), onLost: () => events.push('lost') });
+  const connection = createConnectivity({
+    request: answer, onBack: () => events.push('back'), onNetworkChanged: () => events.push('switched'),
+    onStillOnline: () => events.push('still'), onLost: () => events.push('lost'),
+  });
   const seen: boolean[] = [];
   connection.subscribe(() => seen.push(connection.online()));
   return { connection, events, seen };
@@ -61,11 +64,20 @@ test('the probe is one plain GET /api/meta through the transport, with no token 
   });
 });
 
-test('the reconnect steps run when the network comes back, not for an online report that changes nothing', () => {
+test('the reconnect steps run when the network comes back; an online report that changes nothing runs onStillOnline', () => {
   const h = setup(async () => ({ status: 200 }));
   h.connection.report(true);
   h.connection.report(false);
   h.connection.report(true);
   h.connection.report(true);
-  expect(h.events).toEqual(['lost', 'back']);
+  expect(h.events).toEqual(['still', 'lost', 'back', 'still']);
+});
+
+test('a switch to another network while online is told apart from a repeat report for the same network', () => {
+  const h = setup(async () => ({ status: 200 }));
+  h.connection.report(true, 'wifi');
+  h.connection.report(true, 'wifi');
+  h.connection.report(true, 'cellular');
+  h.connection.report(true, 'cellular');
+  expect(h.events).toEqual(['still', 'still', 'switched', 'still']);
 });
