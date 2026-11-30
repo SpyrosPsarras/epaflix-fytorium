@@ -91,7 +91,7 @@ if (Platform.OS === 'ios') {
 }
 const db = openAppDb();
 export const drafts = new Drafts(db);
-export const photos = new PhotoCache(db, fileDisk(), api, connection.online, () => care.get().member);
+export const photos = new PhotoCache(db, fileDisk(), api, connection.online, () => care.get().member, undefined, () => care.requireUpdate());
 const NAV = 'nav.state';
 // Navigation is brought back only when Android recreated the activity (N3) and for the same member and role.
 export const navigationStore = {
@@ -116,7 +116,8 @@ export const session = createSession({
   },
   // Check again retries the data reads too (Kotlin MainActivity), and the shown page reads, as on a reconnect.
   // A full refresh that succeeds lifts the data side of the stop.
-  onCheckAgain: () => { if (credentials.tokens()) { void care.refresh(); care.returned(); } },
+  // The data stop goes up first, so only a care refresh that succeeds lifts it, whatever the version check says.
+  onCheckAgain: () => { if (credentials.tokens()) { care.requireUpdate(); void care.refresh(); care.returned(); } },
 });
 
 late.updateRequired = session.updateRequired;

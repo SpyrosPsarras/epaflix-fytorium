@@ -34,6 +34,8 @@ export class PhotoCache {
     // Only the member the cache is bound to may read or write photos; a page left over from before a switch gets nothing.
     private readonly bound: () => Member | null,
     private readonly capBytes = CAP_BYTES,
+    // A photo read's 426 holds the data side of the update stop, as a plant read's does.
+    private readonly onUpdateRequired: () => void = () => undefined,
   ) {
     this.clock = db.get<{ last: number | null }>('SELECT MAX(used_at) AS last FROM photo_cache')?.last ?? 0;
     this.reconcile();
@@ -101,6 +103,7 @@ export class PhotoCache {
     let body: string;
     try {
       const response = await this.api.request(`/api/photos/${photoId}/${variant}`, { binary: true });
+      if (response.status === 426 && epoch === this.generation && sameMember(this.bound(), member)) this.onUpdateRequired();
       if (response.status < 200 || response.status > 299) return null;
       body = response.body;
     } catch {

@@ -313,6 +313,12 @@ export function createRepository(deps: Deps) {
       }
       return epoch === generation && sameMember(state.member, member) ? deps.cache.get(member, resource) : null;
     },
+    // Raises the data side of the update stop from outside a care read: a photo read's 426, and Check again, whose
+    // data retry must succeed before the stop lifts (W5a-P12).
+    requireUpdate() {
+      stops += 1;
+      set({ updateRequired: true });
+    },
     wipe() {
       // A refresh asked for during the one in flight belongs to the session that just ended.
       again = false;

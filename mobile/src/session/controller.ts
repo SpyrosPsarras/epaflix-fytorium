@@ -97,7 +97,10 @@ export function createSession(deps: Deps) {
     });
   }
 
+  // A recheck asked for while Check again is checking is answered by that check, so its message stays.
+  let checking = false;
   function recheck() {
+    if (checking) return;
     if (state.busy) recheckWaiting = true;
     else work(async () => { await checkVersionNow(); });
   }
@@ -145,9 +148,14 @@ export function createSession(deps: Deps) {
       // Each accepted Check again also retries the data reads, beside the version check and whatever it answers
       // (Kotlin onCheckAgain, W5a-P12); the automatic recheck after a 426 does not, so a server whose data routes
       // and /api/meta disagree cannot make the app loop.
+      checking = true;
       deps.onCheckAgain?.();
       work(async () => {
-        await checkVersionNow();
+        try {
+          await checkVersionNow();
+        } finally {
+          checking = false;
+        }
         if (state.updateRequired) set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
       }, 'Checking needs a connection.');
     },

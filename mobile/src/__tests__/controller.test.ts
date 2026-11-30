@@ -8,11 +8,13 @@ function harness({ ready = true } = {}) {
   let loggedIn = false;
   const logins: string[] = [];
   const metas: Meta[] = [];
+  const metaCalls = { count: 0 };
   let release: (() => void) | null = null;
   let logoutHeld: (() => void) | null = null;
   let wipeFails = false;
   const api = {
     request: async () => {
+      metaCalls.count += 1;
       const next = metas.shift() ?? { status: 200, body: '{"minAppVersion":null}' };
       if (next === 'offline') throw new NetworkError("Can't reach Fytorium.");
       return { ...next, headers: {} };
@@ -36,7 +38,7 @@ function harness({ ready = true } = {}) {
   const stopCleared = jest.fn();
   const session = createSession({ api, appVersion: '2.0.0', loggedIn: () => loggedIn, ready: () => ready, onLoggedIn: () => undefined, onCheckAgain: stopCleared });
   return {
-    session, logins, metas, stopCleared,
+    session, logins, metas, stopCleared, metaCalls,
     holdLogin() { release = () => undefined; },
     failWipe(value: boolean) { wipeFails = value; },
     releaseLogin() { const done = release; release = null; done?.(); },
@@ -167,5 +169,15 @@ test('Check again retries the data reads even when the version check cannot reac
   h.session.checkAgain(() => '10:00');
   await settle();
   expect(h.stopCleared).toHaveBeenCalledTimes(1);
+  expect(h.session.get().message).toBe('Checking needs a connection.');
+});
+
+test('a 426 that arrives while Check again is checking is answered by that check, and its message stays', async () => {
+  const h = harness();
+  h.metas.push('offline');
+  h.session.checkAgain(() => '10:00');
+  h.session.updateRequired('3.1.0');
+  await settle();
+  expect(h.metaCalls.count).toBe(1);
   expect(h.session.get().message).toBe('Checking needs a connection.');
 });

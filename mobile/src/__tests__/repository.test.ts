@@ -847,3 +847,52 @@ test('a 426 in a full refresh raises the data stop as it answers, before slower 
   await refresh;
   expect(h.repository.get().updateRequired).toBe(true);
 });
+
+test('Check again holds the data stop until its care refresh succeeds', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.repository.requireUpdate();
+  h.route('/api/me', () => ({ status: 503 }));
+  await h.repository.refresh();
+  expect(h.repository.get().updateRequired).toBe(true);
+  h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+  await h.repository.refresh();
+  expect(h.repository.get().updateRequired).toBe(false);
+});
+
+test('a full refresh plant-list 426 raises the stop although a newer plant-list read answered first', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: (reply: Partial<RawResponse>) => void;
+  let first = true;
+  h.route('/api/plants', () => {
+    if (!first) return { body: PLANTS };
+    first = false;
+    return new Promise((resolve) => { release = resolve; });
+  });
+  const full = h.repository.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  await h.repository.refreshPlants();
+  release({ status: 426, body: '{"error":"update_required"}' });
+  await full;
+  expect(h.repository.get().updateRequired).toBe(true);
+});
+
+test('a photo read that gets 426 holds the data stop, unless its load no longer counts', async () => {
+  const db = nodeDb();
+  const { disk } = memoryDisk();
+  const s = server();
+  s.route('/api/photos/a/display', () => ({ status: 426 }));
+  const stops = jest.fn();
+  const photos = new PhotoCache(db, disk, s.api as never, () => true, () => owner, undefined, stops);
+  expect(await photos.load(owner, 'a', 'display')).toBeNull();
+  expect(stops).toHaveBeenCalledTimes(1);
+  let release!: (reply: Partial<RawResponse>) => void;
+  s.route('/api/photos/b/display', () => new Promise((resolve) => { release = resolve; }));
+  const late = photos.load(owner, 'b', 'display');
+  await new Promise((resolve) => setImmediate(resolve));
+  photos.wipe();
+  release({ status: 426 });
+  await late;
+  expect(stops).toHaveBeenCalledTimes(1);
+});
