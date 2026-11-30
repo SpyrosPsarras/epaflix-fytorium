@@ -33,9 +33,10 @@ function harness({ ready = true } = {}) {
       loggedIn = false;
     },
   } as unknown as Api;
-  const session = createSession({ api, appVersion: '2.0.0', loggedIn: () => loggedIn, ready: () => ready, onLoggedIn: () => undefined });
+  const stopCleared = jest.fn();
+  const session = createSession({ api, appVersion: '2.0.0', loggedIn: () => loggedIn, ready: () => ready, onLoggedIn: () => undefined, onStopCleared: stopCleared });
   return {
-    session, logins, metas,
+    session, logins, metas, stopCleared,
     holdLogin() { release = () => undefined; },
     failWipe(value: boolean) { wipeFails = value; },
     releaseLogin() { const done = release; release = null; done?.(); },
@@ -124,4 +125,20 @@ test('tapping Log in while an earlier wipe cannot finish says why and opens no b
   expect(h.session.get().message).toBe("Fytorium couldn't clear the last login on this phone. Try again.");
   h.failWipe(false);
   await expect(h.session.loginUrl()).resolves.toBe('https://fytorium.test/auth/login');
+});
+
+test('Check again that clears the stop asks for the data reads the stop blocked; one that keeps it does not', async () => {
+  const h = harness();
+  h.metas.push({ status: 200, body: '{"minAppVersion":"3.1.0"}' });
+  h.session.updateRequired('3.1.0');
+  await settle();
+  h.metas.push({ status: 200, body: '{"minAppVersion":"3.1.0"}' });
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  expect(h.stopCleared).not.toHaveBeenCalled();
+  h.metas.push({ status: 200, body: '{"minAppVersion":"1.0.0"}' });
+  h.session.checkAgain(() => '10:01');
+  await settle();
+  expect(h.session.get().updateRequired).toBe(false);
+  expect(h.stopCleared).toHaveBeenCalledTimes(1);
 });

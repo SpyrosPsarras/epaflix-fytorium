@@ -27,7 +27,7 @@ export function loginError(code: string): string {
 
 const OFFLINE = "Can't reach Fytorium. Check the connection and try again.";
 
-type Deps = { api: Api; loggedIn(): boolean; appVersion: string; ready(): boolean; onLoggedIn(): void };
+type Deps = { api: Api; loggedIn(): boolean; appVersion: string; ready(): boolean; onLoggedIn(): void; onStopCleared?(): void };
 
 export function createSession(deps: Deps) {
   let state: SessionState = {
@@ -144,6 +144,7 @@ export function createSession(deps: Deps) {
       work(async () => {
         await checkVersionNow();
         if (state.updateRequired) set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
+        else deps.onStopCleared?.();
       }, 'Checking needs a connection.');
     },
     copyDiagnostics(appVersion: string): string {

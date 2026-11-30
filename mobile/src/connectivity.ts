@@ -30,10 +30,13 @@ export function createConnectivity(deps: {
     const changed = next !== online;
     const switched = network !== undefined && on !== undefined && on !== network;
     online = next;
-    if (on !== undefined) network = on;
+    // Only an online report names the network that counts; 'none' from an offline report would make the next
+    // online report look like a switch.
+    if (next && on !== undefined) network = on;
     if (changed) listeners.forEach((listener) => listener());
     // The reconnect steps (push, a read of the shown page) run when the network comes back from offline, as
-    // Kotlin's page reload does; an online report that changes nothing, such as a network switch, runs onStillOnline.
+    // Kotlin's page reload does; a switch to another network runs onNetworkChanged, and a repeat report for the
+    // same network runs onStillOnline.
     if (next && changed) deps.onBack();
     else if (next && switched) deps.onNetworkChanged?.();
     else if (next) deps.onStillOnline?.();

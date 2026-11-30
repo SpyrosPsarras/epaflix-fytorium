@@ -81,3 +81,12 @@ test('a switch to another network while online is told apart from a repeat repor
   h.connection.report(true, 'cellular');
   expect(h.events).toEqual(['still', 'still', 'switched', 'still']);
 });
+
+test('an online report after an answered probe is not a switch: the offline report named no network', async () => {
+  const h = setup(async () => ({ status: 200 }));
+  h.connection.report(true, 'wifi');
+  h.connection.report(false, 'none');
+  await h.connection.probe();
+  h.connection.report(true, 'wifi');
+  expect(h.events).toEqual(['still', 'lost', 'back', 'still']);
+});

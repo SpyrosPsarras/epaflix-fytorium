@@ -622,7 +622,7 @@ test('a joining refresh waits for the one running and asks for no second pass', 
   h.route('/api/me', () => new Promise((resolve) => { release = resolve; }));
   const running = h.repository.refresh();
   await new Promise((resolve) => setImmediate(resolve));
-  const joined = h.repository.refresh(true);
+  const joined = h.repository.refresh('join');
   release({ body: identity('m1', 'owner') });
   await Promise.all([running, joined]);
   expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(1);
@@ -710,4 +710,36 @@ test('a joined caller whose shared retry succeeds gets nothing if a wipe lands b
     release();
     expect({ steps, started: await started, joined: await joined, files: files.size }).toEqual({ steps, started: null, joined: null, files: 0 });
   }
+});
+
+test('a repeat online report reads again only if the refresh running or last done failed', async () => {
+  for (const [reply, reads] of [[{ body: identity('m1', 'owner') }, 1], [{ status: 503 }, 2]] as const) {
+    const h = setup();
+    let release!: (value: Partial<RawResponse>) => void;
+    let first = true;
+    h.route('/api/me', () => {
+      if (!first) return { body: identity('m1', 'owner') };
+      first = false;
+      return new Promise((resolve) => { release = resolve; });
+    });
+    const running = h.repository.refresh();
+    await new Promise((resolve) => setImmediate(resolve));
+    const repeat = h.repository.refresh('ifFailed');
+    release(reply);
+    await Promise.all([running, repeat]);
+    expect({ reply, reads: h.seen.filter((key) => key === '/api/me').length }).toEqual({ reply, reads });
+  }
+});
+
+test('with no refresh running, a repeat online report reads only after a failed read', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  await h.repository.refresh('ifFailed');
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(1);
+  h.route('/api/me', () => ({ status: 503 }));
+  await h.repository.refresh();
+  h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+  await h.repository.refresh('ifFailed');
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(3);
+  expect(h.repository.get().serverUnavailable).toBe(false);
 });

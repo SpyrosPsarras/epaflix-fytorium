@@ -80,7 +80,7 @@ export const connection = createConnectivity({
     care.returned();
   },
   onNetworkChanged: () => { if (credentials.tokens()) void care.refresh(); },
-  onStillOnline: () => { if (credentials.tokens() && care.get().serverUnavailable) void care.refresh(); },
+  onStillOnline: () => { if (credentials.tokens()) void care.refresh('ifFailed'); },
   onLost: () => care.connectivityChanged(false),
 });
 
@@ -114,6 +114,8 @@ export const session = createSession({
     background.start();
     void care.refresh();
   },
+  // Check again cleared the update stop: the data reads that the stop blocked run again (Kotlin MainActivity).
+  onStopCleared: () => { if (credentials.tokens()) void care.refresh(); },
 });
 
 late.updateRequired = session.updateRequired;
