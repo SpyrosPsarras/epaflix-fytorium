@@ -113,7 +113,9 @@ export default function App() {
       {content}
     </ScrollView>
   );
-  const stop = state.updateRequired ? page(
+  // W5a-P12: the stop shows while the version check says so, or while a data read's 426 has not been lifted by a
+  // full refresh that succeeded.
+  const stop = state.updateRequired || (state.loggedIn && careState.updateRequired) ? page(
     <UpdateStop appVersion={appVersion} minimum={state.minAppVersion} message={state.message} busy={state.busy} online={online}
       onObtainium={obtainium} onCheckAgain={() => session.checkAgain(clock)} onLogout={() => session.logout()} />,
   ) : null;

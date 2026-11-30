@@ -114,8 +114,9 @@ export const session = createSession({
     background.start();
     void care.refresh();
   },
-  // Check again cleared the update stop: the data reads that the stop blocked run again (Kotlin MainActivity).
-  onStopCleared: () => { if (credentials.tokens()) void care.refresh(); },
+  // The version no longer stops the app: the data reads the stop blocked run again (Kotlin MainActivity), and the
+  // shown page reads too, as on a reconnect. A full refresh that succeeds lifts the data side of the stop.
+  onStopCleared: () => { if (credentials.tokens()) { void care.refresh(); care.returned(); } },
 });
 
 late.updateRequired = session.updateRequired;

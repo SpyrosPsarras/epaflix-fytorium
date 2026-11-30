@@ -743,3 +743,30 @@ test('with no refresh running, a repeat online report reads only after a failed 
   expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(3);
   expect(h.repository.get().serverUnavailable).toBe(false);
 });
+
+test('a plant-list read that works does not cancel the retry a failed full refresh needs', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.route('/api/me', () => ({ status: 503 }));
+  await h.repository.refresh();
+  await h.repository.refreshPlants();
+  expect(h.repository.get().serverUnavailable).toBe(false);
+  h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+  await h.repository.refresh('ifFailed');
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(3);
+});
+
+test('a data read that gets 426 keeps the update stop until a full refresh succeeds', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.route('/api/tasks?view=today', () => ({ status: 426, body: '{"error":"update_required","minAppVersion":"3.0.0"}' }));
+  await h.repository.refresh();
+  expect(h.repository.get()).toMatchObject({ updateRequired: true, message: null });
+  h.route('/api/tasks?view=today', () => ({ status: 503 }));
+  await h.repository.refresh();
+  await h.repository.refreshPlants();
+  expect(h.repository.get().updateRequired).toBe(true);
+  h.route('/api/tasks?view=today', () => ({ body: TODAY }));
+  await h.repository.refresh();
+  expect(h.repository.get().updateRequired).toBe(false);
+});

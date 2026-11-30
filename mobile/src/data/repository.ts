@@ -15,13 +15,15 @@ export type CareState = {
   lastUpdated: number | null;
   offline: boolean;
   serverUnavailable: boolean;
+  // A data read got 426: the update stop stays until a full refresh succeeds (W5a-P12, Kotlin careState).
+  updateRequired: boolean;
   busy: boolean;
   message: string | null;
 };
 
 const empty = (offline: boolean): CareState => ({
   member: null, today: null, upcoming: null, plants: null, meta: null, metaReadAt: null, identity: null, lastUpdated: null,
-  offline, serverUnavailable: false, busy: false, message: null,
+  offline, serverUnavailable: false, updateRequired: false, busy: false, message: null,
 });
 
 // A 200 whose body is not the shape the lists need; it must not replace the last good copy (Kotlin parses first too).
@@ -94,6 +96,8 @@ export function createRepository(deps: Deps) {
   let generation = 0;
   let running: Promise<void> | null = null;
   let retryIfFailed = false;
+  // Whether the last full refresh failed, apart from the status line, which a plant-list-only read can clear.
+  let lastFullFailed = false;
   // The newest read per plant; an older one that answers later is ignored.
   const plantReads = new Map<string, number>();
   let reads = 0;
@@ -155,7 +159,8 @@ export function createRepository(deps: Deps) {
     set({
       offline: offline || unavailable ? offline : state.offline,
       serverUnavailable: offline || unavailable ? unavailable : state.serverUnavailable,
-      message: status !== null && status < 500 ? (error as Error).message : null,
+      ...(status === 426 ? { updateRequired: true } : {}),
+      message: status !== null && status < 500 && status !== 426 ? (error as Error).message : null,
     });
   }
 
@@ -208,8 +213,10 @@ export function createRepository(deps: Deps) {
       loadCached();
       // The data is new, but a connection lost while it was on its way still shows as Offline; a newer list
       // answer that failed keeps its warning.
-      set({ offline: !deps.online(), ...(newest ? { serverUnavailable: false, message: null } : {}) });
+      set({ offline: !deps.online(), updateRequired: false, ...(newest ? { serverUnavailable: false, message: null } : {}) });
+      lastFullFailed = false;
     } catch (error) {
+      lastFullFailed = true;
       failed(error, epoch);
     } finally {
       if (epoch === generation) set({ busy: false });
@@ -231,12 +238,12 @@ export function createRepository(deps: Deps) {
         if (mode === 'ifFailed') retryIfFailed = true;
         return running;
       }
-      if (mode === 'ifFailed' && !state.serverUnavailable) return Promise.resolve();
+      if (mode === 'ifFailed' && !lastFullFailed) return Promise.resolve();
       running = (async () => {
         do {
           again = false;
           await refreshOnce();
-          if (retryIfFailed && state.serverUnavailable) again = true;
+          if (retryIfFailed && lastFullFailed) again = true;
           retryIfFailed = false;
         } while (again);
       })().finally(() => { running = null; });
@@ -290,6 +297,7 @@ export function createRepository(deps: Deps) {
       // A refresh asked for during the one in flight belongs to the session that just ended.
       again = false;
       retryIfFailed = false;
+      lastFullFailed = false;
       generation += 1;
       deps.cache.wipe();
       deps.onMemberChanged(null);

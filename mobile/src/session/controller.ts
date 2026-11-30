@@ -55,12 +55,16 @@ export function createSession(deps: Deps) {
     let required: boolean | null = null;
     if (response.status === 426) required = true;
     else if (response.status >= 200 && response.status < 300) required = requiresUpdate(response.status, response.body, deps.appVersion);
+    const cleared = state.updateRequired && required === false;
     if (required !== null) {
       set({
         updateRequired: required, minAppVersion: minimum ?? state.minAppVersion,
         ...(server ? { serverVersion: server, serverVersionAt: Date.now() } : {}),
       });
     }
+    // Any check that clears the stop (Check again or the recheck after a 426) runs the reads it blocked.
+    if (cleared) deps.onStopCleared?.();
+    return cleared;
   }
 
   function work(action: () => Promise<void>, offline = OFFLINE) {
@@ -99,13 +103,13 @@ export function createSession(deps: Deps) {
 
   function recheck() {
     if (state.busy) recheckWaiting = true;
-    else work(checkVersionNow);
+    else work(async () => { await checkVersionNow(); });
   }
 
   return {
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    start: () => work(checkVersionNow),
+    start: () => work(async () => { await checkVersionNow(); }),
     // Login waits for first-run cleanup, so a retried cleanup never wipes a new session.
     async loginUrl(): Promise<string | null> {
       if (!deps.ready()) {
@@ -142,9 +146,10 @@ export function createSession(deps: Deps) {
     },
     checkAgain(checkedAt: () => string) {
       work(async () => {
-        await checkVersionNow();
+        const cleared = await checkVersionNow();
         if (state.updateRequired) set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
-        else deps.onStopCleared?.();
+        // The version is fine but the stop may still be up for the data (a read got 426 and has not succeeded since).
+        else if (!cleared) deps.onStopCleared?.();
       }, 'Checking needs a connection.');
     },
     copyDiagnostics(appVersion: string): string {
