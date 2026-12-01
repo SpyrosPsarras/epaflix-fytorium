@@ -9,11 +9,11 @@ import { MD3DarkTheme, MD3LightTheme, PaperProvider, Text } from 'react-native-p
 import Native from '../modules/fytorium-native';
 import { palette } from './theme';
 import { REDIRECT_URI } from './session/pkce';
-import { appVersion, care, connection, drafts, stopQuestionStore, navigationStore, photos, push, session } from './services';
+import { appVersion, care, clearStopQuestion, connection, drafts, stopQuestionStore, navigationStore, photos, push, session } from './services';
 import { refreshInBackground } from './refresh';
 import { isOnline } from './online';
 import { openHomeSubscriber } from './push/openHome';
-import { decideRestore } from './shell/restore';
+import { decideRestore, decideStopQuestion } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
 import { DepsProvider, useSavedFlag } from './shell/context';
 import { pageKey } from './shell/routes';
@@ -29,7 +29,8 @@ function ShellHost({ member, theme }: { member: Member | null; theme: Theme }) {
     const decision = decideRestore({
       restored: Native.consumeRestoredFromSavedState(), member: member ? memberKey(member) : null, saved: navigationStore.read(),
     });
-    if (decision.wipe) { navigationStore.clear(); drafts.wipe(); }
+    // A start that is not a recreation also drops a signed-in question saved before a member was bound.
+    if (decision.wipe) { navigationStore.clear(); drafts.wipe(); clearStopQuestion(); }
     return decision.state;
   });
   return (
@@ -48,7 +49,10 @@ function useOnline(): boolean {
 }
 
 const clock = () => new Date().toTimeString().slice(0, 8);
-const setBackHandled = (value: boolean) => Native.setBackHandled(value);
+// Back goes to the app when the shell wants it or the stop's Log out question is open (W6-P11).
+const back = { shell: false, question: false };
+const pushBack = () => Native.setBackHandled(back.shell || back.question);
+const setBackHandled = (value: boolean) => { back.shell = value; pushBack(); };
 // The stop held only by the data side says why: the version is fine, but the data has not loaded since.
 const dataStopMessage = (care: { offline: boolean; serverUnavailable: boolean }) =>
   care.offline ? 'Checking needs a connection.' : care.serverUnavailable ? "Fytorium isn't responding. Try again." : null;
@@ -61,14 +65,21 @@ export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.get);
   const careState = useSyncExternalStore(care.subscribe, care.get);
   const online = useOnline();
-  // A signed-out start decides here whether its stop question comes back (the shell decides for a signed-in one).
-  useState(() => { if (!session.get().loggedIn && !Native.consumeRestoredFromSavedState()) stopQuestionStore.write(false); return 0; });
+  useState(() => {
+    decideStopQuestion({ loggedIn: session.get().loggedIn, takeRestored: () => Native.consumeRestoredFromSavedState(), clear: clearStopQuestion });
+    return 0;
+  });
   const stopShown = state.updateRequired || (state.loggedIn && careState.updateRequired);
   const questionKey = careState.member ? pageKey(memberKey(careState.member), 'update-stop', 'logout') : null;
-  const questionStore = state.loggedIn
-    ? questionKey ? { read: () => drafts.get<boolean>(questionKey) === true, write: (open: boolean) => (open ? drafts.put(questionKey, true) : drafts.remove(questionKey)) } : null
-    : stopQuestionStore;
-  const [stopConfirming, setStopConfirming] = useSavedFlag(questionStore, state.loggedIn ? questionKey : 'signed-out', stopShown);
+  // Whose question: the bound member and role, or the unbound signed-in or signed-out stop.
+  const questionId = !state.loggedIn ? 'signed-out' : questionKey ?? 'signed-in';
+  const questionStore = questionKey && state.loggedIn
+    ? { read: () => drafts.get<boolean>(questionKey) === true, write: (open: boolean) => (open ? drafts.put(questionKey, true) : drafts.remove(questionKey)) }
+    : stopQuestionStore(state.loggedIn ? 'signed-in' : 'signed-out');
+  // Until the start's version and care checks have answered, a restored question waits for its stop to come back.
+  const stopSettled = !state.busy && !careState.busy;
+  const [stopConfirming, setStopConfirming] = useSavedFlag(questionStore, questionId, stopShown, stopSettled);
+  useEffect(() => { back.question = stopConfirming; pushBack(); }, [stopConfirming]);
 
   useEffect(() => {
     session.start();
@@ -139,7 +150,7 @@ export default function App() {
       <PaperProvider theme={theme}>
         <DepsProvider value={deps}>
           <ShellProvider>
-            <Stoppable stop={stop}>
+            <Stoppable stop={stop} onBack={() => { if (!stopConfirming) return false; setStopConfirming(false); return true; }}>
               <View testID={stop ? undefined : 'fytorium-root'} style={{ flex: 1 }}>
                 <ShellHost member={careState.member} theme={navigationTheme} />
               </View>

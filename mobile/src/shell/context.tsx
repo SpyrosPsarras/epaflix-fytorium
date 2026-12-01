@@ -62,7 +62,8 @@ export function useDraft<T>(name: string, initial: T): [T, (value: T) => void] {
 // An open question outside any page (the update stop's Log out), saved so it survives Android recreating the
 // activity (W5a-P5). `id` names whose question it is (member and role, or signed out): another id starts closed.
 // It closes, and forgets the saved answer, when its stop stops showing.
-export function useSavedFlag(store: { read(): boolean; write(open: boolean): void } | null, id: string | null, shown: boolean):
+// A restored answer whose stop has not come back by the time the start's checks settle is discarded.
+export function useSavedFlag(store: { read(): boolean; write(open: boolean): void } | null, id: string | null, shown: boolean, settled = true):
   [boolean, (value: boolean) => void] {
   const [state, setState] = useState<{ id: string | null; open: boolean }>({ id: null, open: false });
   // An effect on purpose: the N3 decision that wipes drafts on a cold start runs in the shell's first render,
@@ -73,7 +74,7 @@ export function useSavedFlag(store: { read(): boolean; write(open: boolean): voi
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const wasShown = useRef(shown);
   useEffect(() => {
-    if (wasShown.current && !shown && state.open) {
+    if (state.open && !shown && (wasShown.current || settled)) {
       store?.write(false);
       setState({ id, open: false });
     }

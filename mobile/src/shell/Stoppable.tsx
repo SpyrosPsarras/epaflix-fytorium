@@ -1,15 +1,21 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { Portal } from 'react-native-paper';
 
 // Keeps the app mounted under a full-screen stop: nothing under it can be touched, typed into, read by a screen
 // reader or reached with Back, including its dialogs, and its state is still there when the stop clears.
-export function Stoppable({ stop, children }: { stop: ReactNode | null; children: ReactNode }) {
+// Back over the stop goes to onBack first, which closes the stop's own question.
+export function Stoppable({ stop, onBack, children }: { stop: ReactNode | null; onBack?: () => boolean; children: ReactNode }) {
   const stopped = stop !== null;
+  const onBackRef = useRef(onBack);
+  useEffect(() => { onBackRef.current = onBack; });
   useEffect(() => {
     if (!stopped) return undefined;
     Keyboard.dismiss();
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { BackHandler.exitApp(); return true; });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!onBackRef.current?.()) BackHandler.exitApp();
+      return true;
+    });
     return () => subscription.remove();
   }, [stopped]);
   return (

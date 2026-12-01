@@ -276,3 +276,29 @@ test('a 404 from /api/meta is a failed check, as Kotlin, and leaves the stop up'
   await settle();
   expect(h.session.get()).toMatchObject({ updateRequired: true, message: "Fytorium isn't responding. Try again." });
 });
+
+test('a reconnect during a running check runs its own check after it, and a confirmed logout cancels it', async () => {
+  const h = harness();
+  let answer!: (reply: { status: number; body: string }) => void;
+  h.metas.push(new Promise((resolve) => { answer = resolve; }));
+  h.session.checkAgain(() => '10:00');
+  h.session.reconnected();
+  answer({ status: 503, body: '' });
+  h.metas.push({ status: 200, body: '{"minAppVersion":null}' });
+  await settle();
+  await settle();
+  expect(h.metaCalls.count).toBe(2);
+  expect(h.session.get().updateRequired).toBe(false);
+
+  const again = harness();
+  let reply!: (value: { status: number; body: string }) => void;
+  again.metas.push(new Promise((resolve) => { reply = resolve; }));
+  again.session.checkAgain(() => '10:00');
+  again.session.reconnected();
+  again.session.logout();
+  reply({ status: 503, body: '' });
+  await settle();
+  await settle();
+  expect(again.metaCalls.count).toBe(1);
+  expect(again.session.get()).toMatchObject({ loggedIn: false, updateRequired: false });
+});

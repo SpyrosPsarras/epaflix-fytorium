@@ -96,13 +96,15 @@ export const drafts = new Drafts(db);
 export const photos = new PhotoCache(db, fileDisk(), api, connection.online, () => care.get().member, undefined, () => care.requireUpdate());
 const NAV = 'nav.state';
 // Navigation is brought back only when Android recreated the activity (N3) and for the same member and role.
-// The signed-out update stop's open Log out question, kept outside the drafts a signed-out start wipes; App keeps
-// it only when Android recreated the activity (W5a-P5, Kotlin rememberSaveable).
+// The update stop's open Log out question when no member is bound (signed out, or signed in before /api/me ever
+// answered), kept outside the drafts a signed-out start wipes. It records whose question it is, so the two never
+// mix; a start that is not an Android recreation clears it (W5a-P5, Kotlin rememberSaveable).
 const STOP_QUESTION = 'update-stop-logout';
-export const stopQuestionStore = {
-  read: () => Storage.getItemSync(STOP_QUESTION) === '1',
-  write: (open: boolean) => { if (open) Storage.setItemSync(STOP_QUESTION, '1'); else Storage.removeItemSync(STOP_QUESTION); },
-};
+export const stopQuestionStore = (owner: 'signed-out' | 'signed-in') => ({
+  read: () => Storage.getItemSync(STOP_QUESTION) === owner,
+  write: (open: boolean) => { if (open) Storage.setItemSync(STOP_QUESTION, owner); else Storage.removeItemSync(STOP_QUESTION); },
+});
+export const clearStopQuestion = () => Storage.removeItemSync(STOP_QUESTION);
 
 export const navigationStore = {
   read(): { member: string; state: unknown } | null {

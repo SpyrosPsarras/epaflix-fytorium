@@ -37,3 +37,22 @@ test('the update stop covers the app and its open dialog without unmounting them
   exit.mockRestore();
   dismiss.mockRestore();
 });
+
+test('Back over the stop closes its open question first and leaves the app only after', async () => {
+  const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+  const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    handlers.push(handler);
+    return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  const exit = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => undefined);
+  let open = true;
+  await render(<PaperProvider><Stoppable stop={<Text>Update Fytorium</Text>} onBack={() => { if (!open) return false; open = false; return true; }}><Text>Today</Text></Stoppable></PaperProvider>);
+  const press = () => [...handlers].reverse().some((handler) => handler({} as never));
+  expect(press()).toBe(true);
+  expect(open).toBe(false);
+  expect(exit).not.toHaveBeenCalled();
+  press();
+  expect(exit).toHaveBeenCalledTimes(1);
+  add.mockRestore();
+  exit.mockRestore();
+});

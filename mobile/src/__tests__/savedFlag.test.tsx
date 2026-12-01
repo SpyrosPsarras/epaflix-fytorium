@@ -8,8 +8,10 @@ function memoryStore() {
   return { saved, of };
 }
 
-function Question({ store, id, shown }: { store: ReturnType<ReturnType<typeof memoryStore>['of']> | null; id: string | null; shown: boolean }) {
-  const [open, set] = useSavedFlag(store, id, shown);
+function Question({ store, id, shown, settled = true }: {
+  store: ReturnType<ReturnType<typeof memoryStore>['of']> | null; id: string | null; shown: boolean; settled?: boolean;
+}) {
+  const [open, set] = useSavedFlag(store, id, shown, settled);
   return <Text testID="open" onPress={() => set(true)}>{String(open)}</Text>;
 }
 const open = () => screen.getByTestId('open').props.children;
@@ -39,4 +41,19 @@ test('another member or role starts with the question closed', async () => {
   await act(async () => { fireEvent.press(screen.getByTestId('open')); });
   await view.rerender(<Question store={stores.of('m1.sitter')} id="m1.sitter" shown />);
   expect(open()).toBe('false');
+});
+
+test('a restored question waits for the start checks: it stays if its stop comes back and goes if not', async () => {
+  const stores = memoryStore();
+  stores.of('m1.owner').write(true);
+  const back = await render(<Question store={stores.of('m1.owner')} id="m1.owner" shown={false} settled={false} />);
+  expect(open()).toBe('true');
+  await back.rerender(<Question store={stores.of('m1.owner')} id="m1.owner" shown settled />);
+  expect(open()).toBe('true');
+  await back.unmount();
+
+  const gone = await render(<Question store={stores.of('m1.owner')} id="m1.owner" shown={false} settled={false} />);
+  await gone.rerender(<Question store={stores.of('m1.owner')} id="m1.owner" shown={false} settled />);
+  expect(open()).toBe('false');
+  expect(stores.saved.size).toBe(0);
 });

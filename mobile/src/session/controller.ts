@@ -69,13 +69,24 @@ export function createSession(deps: Deps) {
   }
 
   let logoutWaiting = false;
+  let reconnectWaiting = false;
   function runLogout() {
     recheckWaiting = false;
+    reconnectWaiting = false;
     work(async () => {
       await deps.api.logout();
       recheckWaiting = false;
+      reconnectWaiting = false;
       set({ updateRequired: false });
     });
+  }
+
+  function reconnect() {
+    work(async () => {
+      const result = await checkVersionNow();
+      if (result === 'required') set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer.` });
+      if (result === 'failed') set({ message: "Fytorium isn't responding. Try again." });
+    }, 'Checking needs a connection.');
   }
 
   function work(action: () => Promise<void>, offline = OFFLINE) {
@@ -91,7 +102,10 @@ export function createSession(deps: Deps) {
         set({ busy: false });
         // A confirmed logout waits for the check in flight, then runs before anything automatic; it ends the
         // version stop, so a recheck queued meanwhile goes too (W5a-P12: the login screen shows).
-        if (logoutWaiting) { logoutWaiting = false; recheckWaiting = false; runLogout(); }
+        if (logoutWaiting) { logoutWaiting = false; recheckWaiting = false; reconnectWaiting = false; runLogout(); }
+        // A reconnect that came during a check runs its own check once, if the stop is still up; it answers a
+        // waiting recheck too.
+        if (reconnectWaiting) { reconnectWaiting = false; recheckWaiting = false; if (state.updateRequired) reconnect(); }
         if (recheckWaiting) { recheckWaiting = false; recheck(); }
         while (!state.busy && queued.length) handleRedirect(queued.shift()!);
       }
@@ -152,11 +166,8 @@ export function createSession(deps: Deps) {
     // A reconnect after a check without a connection checks the version again, with Check again's messages; the
     // reconnect itself already refreshes the data.
     reconnected() {
-      work(async () => {
-        const result = await checkVersionNow();
-        if (result === 'required') set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer.` });
-        if (result === 'failed') set({ message: "Fytorium isn't responding. Try again." });
-      }, 'Checking needs a connection.');
+      if (state.busy) reconnectWaiting = true;
+      else reconnect();
     },
     recheck,
     // A 426 from any request shows the stop at once; /api/meta then refreshes its details.
