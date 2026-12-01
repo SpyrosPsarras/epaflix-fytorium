@@ -896,3 +896,27 @@ test('a photo read that gets 426 holds the data stop, unless its load no longer 
   await late;
   expect(stops).toHaveBeenCalledTimes(1);
 });
+
+test('Check again on a refresh already running keeps the stop through that pass and lifts it after the next', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: (reply: Partial<RawResponse>) => void;
+  let held = true;
+  h.route('/api/me', () => {
+    if (!held) return { body: identity('m1', 'owner') };
+    held = false;
+    return new Promise((resolve) => { release = resolve; });
+  });
+  const running = h.repository.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.repository.checkAgain();
+  expect(h.repository.get().updateRequired).toBe(true);
+  const changes: boolean[] = [];
+  const stop = h.repository.subscribe(() => changes.push(h.repository.get().updateRequired));
+  release({ body: identity('m1', 'owner') });
+  await running;
+  stop();
+  expect(h.seen.filter((key) => key === '/api/me').length).toBe(3);
+  expect(h.repository.get().updateRequired).toBe(false);
+  expect(changes.indexOf(false)).toBeGreaterThan(0);
+});

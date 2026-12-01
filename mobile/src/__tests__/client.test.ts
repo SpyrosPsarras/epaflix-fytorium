@@ -458,3 +458,14 @@ test('a marker that cannot be cleared blocks new login state until it can', asyn
   expect(wipe.get()).toBe(false);
   expect(restarted.pending()).not.toBeNull();
 });
+
+test('a 426 for a request that no longer belongs to the current member and role raises no stop', async () => {
+  const { server, api, updates } = await setup({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  server.enqueue({ status: 426, body: '{"minAppVersion":"3.0.0"}' }, { status: 426, body: '{"minAppVersion":"3.0.0"}' });
+  let current = false;
+  await api.request('/api/photos/a/display', { binary: true, current: () => current });
+  expect(updates).toEqual([]);
+  current = true;
+  await api.request('/api/photos/a/display', { binary: true, current: () => current });
+  expect(updates).toEqual(['3.0.0']);
+});

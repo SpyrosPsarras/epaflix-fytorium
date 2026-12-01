@@ -131,7 +131,9 @@ export function createRepository(deps: Deps) {
   }
 
   async function read(path: string, query?: Record<string, string>): Promise<string> {
-    const response = await deps.api.request(path, { query });
+    // A read started for an earlier binding raises no update stop when it answers (Astra W3 R31).
+    const at = generation;
+    const response = await deps.api.request(path, { query, current: () => generation === at });
     if (response.status < 200 || response.status > 299) {
       let message = `Fytorium answered ${response.status}.`;
       try { message = JSON.parse(response.body)?.message ?? JSON.parse(response.body)?.error ?? message; } catch { /* keep the status */ }
@@ -318,6 +320,13 @@ export function createRepository(deps: Deps) {
     requireUpdate() {
       stops += 1;
       set({ updateRequired: true });
+    },
+    // Check again's data side, in this order: the stop goes up before the retry starts, so only a refresh that
+    // succeeds after the tap lifts it, and the shown page reads again.
+    checkAgain() {
+      this.requireUpdate();
+      void this.refresh();
+      this.returned();
     },
     wipe() {
       // A refresh asked for during the one in flight belongs to the session that just ended.

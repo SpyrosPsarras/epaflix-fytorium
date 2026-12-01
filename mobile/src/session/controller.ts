@@ -63,9 +63,10 @@ export function createSession(deps: Deps) {
     }
   }
 
-  function work(action: () => Promise<void>, offline = OFFLINE) {
+  // `keepMessage`: the automatic recheck leaves the message of a manual check that came before it.
+  function work(action: () => Promise<void>, offline = OFFLINE, keepMessage = false) {
     if (state.busy) return;
-    set({ busy: true, message: null });
+    set({ busy: true, ...(keepMessage ? {} : { message: null }) });
     void (async () => {
       try {
         await action();
@@ -102,7 +103,7 @@ export function createSession(deps: Deps) {
   function recheck() {
     if (checking) return;
     if (state.busy) recheckWaiting = true;
-    else work(async () => { await checkVersionNow(); });
+    else work(async () => { await checkVersionNow(); }, OFFLINE, true);
   }
 
   return {
@@ -149,6 +150,9 @@ export function createSession(deps: Deps) {
       // (Kotlin onCheckAgain, W5a-P12); the automatic recheck after a 426 does not, so a server whose data routes
       // and /api/meta disagree cannot make the app loop.
       checking = true;
+      // The session's own stop is up from the tap until the version check confirms the app is current; with the
+      // data side, both checks have to pass before the shell shows (W5a-P12).
+      set({ updateRequired: true });
       deps.onCheckAgain?.();
       work(async () => {
         try {

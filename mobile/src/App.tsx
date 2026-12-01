@@ -48,6 +48,9 @@ function useOnline(): boolean {
 
 const clock = () => new Date().toTimeString().slice(0, 8);
 const setBackHandled = (value: boolean) => Native.setBackHandled(value);
+// The stop held only by the data side says why: the version is fine, but the data has not loaded since.
+const dataStopMessage = (care: { offline: boolean; serverUnavailable: boolean }) =>
+  care.offline ? 'Checking needs a connection.' : care.serverUnavailable ? "Fytorium isn't responding. Try again." : null;
 const subscribeOpenHome = openHomeSubscriber(Native as never, Platform.OS === 'android');
 
 export default function App() {
@@ -116,7 +119,8 @@ export default function App() {
   // W5a-P12: the stop shows while the version check says so, or while a data read's 426 has not been lifted by a
   // full refresh that succeeded.
   const stop = state.updateRequired || (state.loggedIn && careState.updateRequired) ? page(
-    <UpdateStop appVersion={appVersion} minimum={state.minAppVersion} message={state.message} busy={state.busy} online={online}
+    <UpdateStop appVersion={appVersion} minimum={state.updateRequired ? state.minAppVersion : null}
+      message={state.message ?? (state.busy ? null : dataStopMessage(careState))} busy={state.busy} online={online}
       onObtainium={obtainium} onCheckAgain={() => session.checkAgain(clock)} onLogout={() => session.logout()} />,
   ) : null;
 

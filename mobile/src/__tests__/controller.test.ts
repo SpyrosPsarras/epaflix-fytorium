@@ -181,3 +181,27 @@ test('a 426 that arrives while Check again is checking is answered by that check
   expect(h.metaCalls.count).toBe(1);
   expect(h.session.get().message).toBe('Checking needs a connection.');
 });
+
+test('Check again keeps the session stop up from the tap until the version check confirms the app is current', async () => {
+  const h = harness();
+  h.metas.push('offline');
+  h.session.checkAgain(() => '10:00');
+  expect(h.session.get().updateRequired).toBe(true);
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true, message: 'Checking needs a connection.' });
+  h.metas.push({ status: 200, body: '{"minAppVersion":"1.0.0"}' });
+  h.session.checkAgain(() => '10:01');
+  await settle();
+  expect(h.session.get().updateRequired).toBe(false);
+});
+
+test('an automatic recheck after Check again keeps its message', async () => {
+  const h = harness();
+  h.metas.push('offline');
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  h.metas.push({ status: 426, body: '' });
+  h.session.updateRequired('3.1.0');
+  await settle();
+  expect(h.session.get().message).toBe('Checking needs a connection.');
+});

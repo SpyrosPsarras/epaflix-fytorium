@@ -116,8 +116,7 @@ export const session = createSession({
   },
   // Check again retries the data reads too (Kotlin MainActivity), and the shown page reads, as on a reconnect.
   // A full refresh that succeeds lifts the data side of the stop.
-  // The data stop goes up first, so only a care refresh that succeeds lifts it, whatever the version check says.
-  onCheckAgain: () => { if (credentials.tokens()) { care.requireUpdate(); void care.refresh(); care.returned(); } },
+  onCheckAgain: () => { if (credentials.tokens()) care.checkAgain(); },
 });
 
 late.updateRequired = session.updateRequired;

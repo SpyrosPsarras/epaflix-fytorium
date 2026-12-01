@@ -102,8 +102,9 @@ export class PhotoCache {
     const epoch = this.generation;
     let body: string;
     try {
-      const response = await this.api.request(`/api/photos/${photoId}/${variant}`, { binary: true });
-      if (response.status === 426 && epoch === this.generation && sameMember(this.bound(), member)) this.onUpdateRequired();
+      const current = () => epoch === this.generation && sameMember(this.bound(), member);
+      const response = await this.api.request(`/api/photos/${photoId}/${variant}`, { binary: true, current });
+      if (response.status === 426 && current()) this.onUpdateRequired();
       if (response.status < 200 || response.status > 299) return null;
       body = response.body;
     } catch {
