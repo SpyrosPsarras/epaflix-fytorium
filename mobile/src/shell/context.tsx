@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRoute } from '@react-navigation/native';
 import type { Repository, CareState } from '../data/repository';
 import type { PhotoCache } from '../data/photos';
@@ -59,18 +59,30 @@ export function useDraft<T>(name: string, initial: T): [T, (value: T) => void] {
   return [value, (next: T) => { setValue(next); drafts.put(key, next); }];
 }
 
-// An open question outside any page (the update stop's Log out) kept like a page draft: read after the N3
-// decision ran in the first render, so a cold start, which wiped the drafts, never brings it back (W5a-P5).
-export function useSavedFlag(drafts: Drafts, key: string | null): [boolean, (value: boolean) => void] {
-  const [value, setValue] = useState(false);
+// An open question outside any page (the update stop's Log out), saved so it survives Android recreating the
+// activity (W5a-P5). `id` names whose question it is (member and role, or signed out): another id starts closed.
+// It closes, and forgets the saved answer, when its stop stops showing.
+export function useSavedFlag(store: { read(): boolean; write(open: boolean): void } | null, id: string | null, shown: boolean):
+  [boolean, (value: boolean) => void] {
+  const [state, setState] = useState<{ id: string | null; open: boolean }>({ id: null, open: false });
   // An effect on purpose: the N3 decision that wipes drafts on a cold start runs in the shell's first render,
   // after this component's own state is set up.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (key && drafts.get<boolean>(key)) setValue(true); }, [drafts, key]);
-  return [value, (next: boolean) => {
-    setValue(next);
-    if (!key) return;
-    if (next) drafts.put(key, true); else drafts.remove(key);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState({ id, open: id !== null && store !== null && store.read() });
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wasShown = useRef(shown);
+  useEffect(() => {
+    if (wasShown.current && !shown && state.open) {
+      store?.write(false);
+      setState({ id, open: false });
+    }
+    wasShown.current = shown;
+  });
+  const open = state.id === id && state.open;
+  return [open, (next: boolean) => {
+    setState({ id, open: next });
+    store?.write(next);
   }];
 }
 

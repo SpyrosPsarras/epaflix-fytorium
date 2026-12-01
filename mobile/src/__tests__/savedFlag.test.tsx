@@ -1,34 +1,42 @@
 import { Text } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
-import { Drafts } from '../data/drafts';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useSavedFlag } from '../shell/context';
-import { nodeDb } from './helpers/nodeDb';
 
-function Question({ drafts, flagKey, onReady }: { drafts: Drafts; flagKey: string | null; onReady(set: (value: boolean) => void): void }) {
-  const [open, setOpen] = useSavedFlag(drafts, flagKey);
-  onReady(setOpen);
-  return <Text testID="open">{String(open)}</Text>;
+function memoryStore() {
+  const saved = new Map<string, boolean>();
+  const of = (id: string) => ({ read: () => saved.get(id) === true, write: (open: boolean) => { if (open) saved.set(id, true); else saved.delete(id); } });
+  return { saved, of };
 }
 
-test('the update stop question comes back after recreation, and goes with its draft', async () => {
-  const drafts = new Drafts(nodeDb());
-  let set!: (value: boolean) => void;
-  const first = await render(<Question drafts={drafts} flagKey="m1.owner/update-stop/logout" onReady={(next) => { set = next; }} />);
-  await act(async () => set(true));
+function Question({ store, id, shown }: { store: ReturnType<ReturnType<typeof memoryStore>['of']> | null; id: string | null; shown: boolean }) {
+  const [open, set] = useSavedFlag(store, id, shown);
+  return <Text testID="open" onPress={() => set(true)}>{String(open)}</Text>;
+}
+const open = () => screen.getByTestId('open').props.children;
+
+test('the update stop question comes back after recreation while its stop shows', async () => {
+  const stores = memoryStore();
+  const first = await render(<Question store={stores.of('m1.owner')} id="m1.owner" shown />);
+  await act(async () => { fireEvent.press(screen.getByTestId('open')); });
   await first.unmount();
-  const again = await render(<Question drafts={drafts} flagKey="m1.owner/update-stop/logout" onReady={(next) => { set = next; }} />);
-  expect(screen.getByTestId('open').props.children).toBe('true');
-  await act(async () => set(false));
-  await again.unmount();
-  await render(<Question drafts={drafts} flagKey="m1.owner/update-stop/logout" onReady={(next) => { set = next; }} />);
-  expect(screen.getByTestId('open').props.children).toBe('false');
+  await render(<Question store={stores.of('m1.owner')} id="m1.owner" shown />);
+  expect(open()).toBe('true');
 });
 
-test('signed out, the question is not saved', async () => {
-  const drafts = new Drafts(nodeDb());
-  let set!: (value: boolean) => void;
-  await render(<Question drafts={drafts} flagKey={null} onReady={(next) => { set = next; }} />);
-  await act(async () => set(true));
-  expect(screen.getByTestId('open').props.children).toBe('true');
-  expect(drafts.get('null')).toBeNull();
+test('the question closes and forgets its answer when the stop stops showing', async () => {
+  const stores = memoryStore();
+  const view = await render(<Question store={stores.of('m1.owner')} id="m1.owner" shown />);
+  await act(async () => { fireEvent.press(screen.getByTestId('open')); });
+  await view.rerender(<Question store={stores.of('m1.owner')} id="m1.owner" shown={false} />);
+  await view.rerender(<Question store={stores.of('m1.owner')} id="m1.owner" shown />);
+  expect(open()).toBe('false');
+  expect(stores.saved.size).toBe(0);
+});
+
+test('another member or role starts with the question closed', async () => {
+  const stores = memoryStore();
+  const view = await render(<Question store={stores.of('m1.owner')} id="m1.owner" shown />);
+  await act(async () => { fireEvent.press(screen.getByTestId('open')); });
+  await view.rerender(<Question store={stores.of('m1.sitter')} id="m1.sitter" shown />);
+  expect(open()).toBe('false');
 });

@@ -9,7 +9,7 @@ import { MD3DarkTheme, MD3LightTheme, PaperProvider, Text } from 'react-native-p
 import Native from '../modules/fytorium-native';
 import { palette } from './theme';
 import { REDIRECT_URI } from './session/pkce';
-import { appVersion, care, connection, drafts, navigationStore, photos, push, session } from './services';
+import { appVersion, care, connection, drafts, stopQuestionStore, navigationStore, photos, push, session } from './services';
 import { refreshInBackground } from './refresh';
 import { isOnline } from './online';
 import { openHomeSubscriber } from './push/openHome';
@@ -61,7 +61,14 @@ export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.get);
   const careState = useSyncExternalStore(care.subscribe, care.get);
   const online = useOnline();
-  const [stopConfirming, setStopConfirming] = useSavedFlag(drafts, careState.member ? pageKey(memberKey(careState.member), 'update-stop', 'logout') : null);
+  // A signed-out start decides here whether its stop question comes back (the shell decides for a signed-in one).
+  useState(() => { if (!session.get().loggedIn && !Native.consumeRestoredFromSavedState()) stopQuestionStore.write(false); return 0; });
+  const stopShown = state.updateRequired || (state.loggedIn && careState.updateRequired);
+  const questionKey = careState.member ? pageKey(memberKey(careState.member), 'update-stop', 'logout') : null;
+  const questionStore = state.loggedIn
+    ? questionKey ? { read: () => drafts.get<boolean>(questionKey) === true, write: (open: boolean) => (open ? drafts.put(questionKey, true) : drafts.remove(questionKey)) } : null
+    : stopQuestionStore;
+  const [stopConfirming, setStopConfirming] = useSavedFlag(questionStore, state.loggedIn ? questionKey : 'signed-out', stopShown);
 
   useEffect(() => {
     session.start();
@@ -120,8 +127,8 @@ export default function App() {
   );
   // W5a-P12: the stop shows while the version check says so, or while a data read's 426 has not been lifted by a
   // full refresh that succeeded.
-  const stop = state.updateRequired || (state.loggedIn && careState.updateRequired) ? page(
-    <UpdateStop confirming={state.loggedIn ? stopConfirming : undefined} onConfirming={state.loggedIn ? setStopConfirming : undefined} appVersion={appVersion} minimum={state.updateRequired ? state.minAppVersion : null}
+  const stop = stopShown ? page(
+    <UpdateStop confirming={stopConfirming} onConfirming={setStopConfirming} appVersion={appVersion} minimum={state.updateRequired ? state.minAppVersion : null}
       message={state.message ?? (state.busy || careState.busy ? null : dataStopMessage(careState))} busy={state.busy} online={online}
       onObtainium={obtainium} onCheckAgain={() => session.checkAgain(clock)} onLogout={() => session.logout()} />,
   ) : null;

@@ -43,8 +43,8 @@ export function createSession(deps: Deps) {
     listeners.forEach((listener) => listener());
   }
 
-  // What /api/meta says: the app is current, needs an update, or the check failed (an error status or a 200 that
-  // cannot be read), which leaves the stop as it was. A 404 is an older server without /api/meta: current.
+  // What /api/meta says: the app is current, needs an update, or the check failed (any other status, or a 200 that
+  // cannot be read), which leaves the stop as it was (Kotlin SessionController).
   async function checkVersionNow(): Promise<'current' | 'required' | 'failed'> {
     const response = await deps.api.request('/api/meta');
     let minimum: string | null = null;
@@ -59,7 +59,6 @@ export function createSession(deps: Deps) {
     } catch { /* a 426 or 404 has no usable body */ }
     let required: boolean | null = null;
     if (response.status === 426) required = true;
-    else if (response.status === 404) required = false;
     else if (response.status >= 200 && response.status < 300 && readable) required = requiresUpdate(response.status, response.body, deps.appVersion);
     if (required === null) return 'failed';
     set({
@@ -67,6 +66,16 @@ export function createSession(deps: Deps) {
       ...(server ? { serverVersion: server, serverVersionAt: Date.now() } : {}),
     });
     return required ? 'required' : 'current';
+  }
+
+  let logoutWaiting = false;
+  function runLogout() {
+    recheckWaiting = false;
+    work(async () => {
+      await deps.api.logout();
+      recheckWaiting = false;
+      set({ updateRequired: false });
+    });
   }
 
   function work(action: () => Promise<void>, offline = OFFLINE) {
@@ -80,6 +89,9 @@ export function createSession(deps: Deps) {
         set({ message: error instanceof WipeError ? `${error.message} Try again.` : error instanceof NetworkError ? offline : OFFLINE });
       } finally {
         set({ busy: false });
+        // A confirmed logout waits for the check in flight, then runs before anything automatic; it ends the
+        // version stop, so a recheck queued meanwhile goes too (W5a-P12: the login screen shows).
+        if (logoutWaiting) { logoutWaiting = false; recheckWaiting = false; runLogout(); }
         if (recheckWaiting) { recheckWaiting = false; recheck(); }
         while (!state.busy && queued.length) handleRedirect(queued.shift()!);
       }
@@ -134,10 +146,17 @@ export function createSession(deps: Deps) {
     handleRedirect,
     // The stop goes with the session, and only once it has ended: until then it keeps the cached pages covered.
     logout() {
+      if (state.busy) logoutWaiting = true;
+      else runLogout();
+    },
+    // A reconnect after a check without a connection checks the version again, with Check again's messages; the
+    // reconnect itself already refreshes the data.
+    reconnected() {
       work(async () => {
-        await deps.api.logout();
-        set({ updateRequired: false });
-      });
+        const result = await checkVersionNow();
+        if (result === 'required') set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer.` });
+        if (result === 'failed') set({ message: "Fytorium isn't responding. Try again." });
+      }, 'Checking needs a connection.');
     },
     recheck,
     // A 426 from any request shows the stop at once; /api/meta then refreshes its details.

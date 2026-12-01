@@ -2,7 +2,7 @@ import { NetworkError, type Api } from '../api/client';
 import { createSession } from '../session/controller';
 import { WipeError } from '../session/credentials';
 
-type Meta = { status: number; body: string } | 'offline';
+type Meta = { status: number; body: string } | 'offline' | Promise<{ status: number; body: string }>;
 
 function harness({ ready = true } = {}) {
   let loggedIn = false;
@@ -15,7 +15,8 @@ function harness({ ready = true } = {}) {
   const api = {
     request: async () => {
       metaCalls.count += 1;
-      const next = metas.shift() ?? { status: 200, body: '{"minAppVersion":null}' };
+      const queued = metas.shift() ?? { status: 200, body: '{"minAppVersion":null}' };
+      const next = queued instanceof Promise ? await queued : queued;
       if (next === 'offline') throw new NetworkError("Can't reach Fytorium.");
       return { ...next, headers: {} };
     },
@@ -236,4 +237,42 @@ test('a check that finds the app current forgets the old minimum', async () => {
   h.session.checkAgain(() => '10:01');
   await settle();
   expect(h.session.get().minAppVersion).toBeNull();
+});
+
+test('a logout confirmed while a version check runs runs after it, and a recheck queued meanwhile goes', async () => {
+  const h = harness();
+  let answer!: (reply: { status: number; body: string }) => void;
+  h.metas.push(new Promise((resolve) => { answer = resolve; }));
+  h.session.recheck();
+  await settle();
+  h.session.logout();
+  h.session.recheck();
+  answer({ status: 200, body: '{"minAppVersion":"3.1.0"}' });
+  await settle();
+  await settle();
+  expect(h.session.get()).toMatchObject({ loggedIn: false, updateRequired: false });
+  expect(h.metaCalls.count).toBe(1);
+});
+
+test('a reconnect after an offline check checks the version with Check again messages', async () => {
+  const h = harness();
+  h.metas.push('offline');
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  h.metas.push({ status: 503, body: '' });
+  h.session.reconnected();
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true, message: "Fytorium isn't responding. Try again." });
+  h.metas.push({ status: 200, body: '{"minAppVersion":null}' });
+  h.session.reconnected();
+  await settle();
+  expect(h.session.get().updateRequired).toBe(false);
+});
+
+test('a 404 from /api/meta is a failed check, as Kotlin, and leaves the stop up', async () => {
+  const h = harness();
+  h.metas.push({ status: 404, body: '' });
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true, message: "Fytorium isn't responding. Try again." });
 });
