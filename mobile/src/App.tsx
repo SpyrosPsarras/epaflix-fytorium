@@ -26,11 +26,10 @@ import { UpdateStop } from './screens/UpdateStop';
 // Mounted once per logged-in screen: the N3 decision is made here, after the activity exists, never at bundle load.
 function ShellHost({ member, theme }: { member: Member | null; theme: Theme }) {
   const [initialState] = useState(() => {
-    const decision = decideRestore({
-      restored: Native.consumeRestoredFromSavedState(), member: member ? memberKey(member) : null, saved: navigationStore.read(),
-    });
-    // A start that is not a recreation also drops a signed-in question saved before a member was bound.
-    if (decision.wipe) { navigationStore.clear(); drafts.wipe(); clearStopQuestion(); }
+    const restored = Native.consumeRestoredFromSavedState();
+    decideStopQuestion({ restored, clear: clearStopQuestion });
+    const decision = decideRestore({ restored, member: member ? memberKey(member) : null, saved: navigationStore.read() });
+    if (decision.wipe) { navigationStore.clear(); drafts.wipe(); }
     return decision.state;
   });
   return (
@@ -65,8 +64,9 @@ export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.get);
   const careState = useSyncExternalStore(care.subscribe, care.get);
   const online = useOnline();
+  // A signed-out mount decides here; a signed-in one leaves the recreation flag, taken once, to the shell.
   useState(() => {
-    decideStopQuestion({ loggedIn: session.get().loggedIn, takeRestored: () => Native.consumeRestoredFromSavedState(), clear: clearStopQuestion });
+    if (!session.get().loggedIn) decideStopQuestion({ restored: Native.consumeRestoredFromSavedState(), clear: clearStopQuestion });
     return 0;
   });
   const stopShown = state.updateRequired || (state.loggedIn && careState.updateRequired);

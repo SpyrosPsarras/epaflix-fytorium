@@ -3,6 +3,7 @@ import { BackHandler, Keyboard, Text, TextInput } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dialog, PaperProvider, Portal } from 'react-native-paper';
 import { Stoppable } from '../shell/Stoppable';
+import { QuestionDialog } from '../shell/guards';
 
 function Form() {
   const [text, setText] = useState('');
@@ -53,6 +54,29 @@ test('Back over the stop closes its open question first and leaves the app only 
   expect(exit).not.toHaveBeenCalled();
   press();
   expect(exit).toHaveBeenCalledTimes(1);
+  add.mockRestore();
+  exit.mockRestore();
+});
+
+test('a shell question raised under the stop waits hidden and does not take Back from it', async () => {
+  const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+  const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    handlers.push(handler);
+    return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  const exit = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => undefined);
+  const stay = jest.fn();
+  const question = { title: 'Discard changes?', body: 'Synthetic', stay: 'Keep editing', leave: 'Discard' };
+  const shown = (q: typeof question | null, stop: React.ReactNode | null) => (
+    <PaperProvider><Stoppable stop={stop}><QuestionDialog question={q} onStay={stay} onLeave={() => undefined} /></Stoppable></PaperProvider>
+  );
+  const view = await render(shown(null, <Text>Update Fytorium</Text>));
+  await view.rerender(shown(question, <Text>Update Fytorium</Text>));
+  [...handlers].reverse().some((handler) => handler({} as never));
+  expect(stay).not.toHaveBeenCalled();
+  expect(exit).toHaveBeenCalledTimes(1);
+  await view.rerender(shown(question, null));
+  expect(screen.getByText('Discard changes?')).toBeTruthy();
   add.mockRestore();
   exit.mockRestore();
 });

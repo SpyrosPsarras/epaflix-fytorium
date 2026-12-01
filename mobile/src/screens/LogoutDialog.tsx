@@ -1,9 +1,11 @@
 import { Button, Dialog, Portal, Text } from 'react-native-paper';
+import { useCovered } from '../shell/context';
 
 export function LogoutDialog({ visible, online, onDismiss, onConfirm }: { visible: boolean; online: boolean; onDismiss(): void; onConfirm(): void }) {
+  const covered = useCovered();
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={onDismiss}>
+      <Dialog visible={visible && !covered} onDismiss={onDismiss}>
         <Dialog.Title accessibilityRole="header">Log out of Fytorium?</Dialog.Title>
         <Dialog.Content>
           <Text>

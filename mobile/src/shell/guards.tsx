@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useNavigation, usePreventRemove, useRoute, type NavigationAction } from '@react-navigation/native';
 import { Button, Dialog, Portal, Text } from 'react-native-paper';
-import { useDraft, useTab, useTabShown } from './context';
+import { useCovered, useDraft, useTab, useTabShown } from './context';
 import type { TabName } from './routes';
 
 export type Question = { title: string; body: string; stay: string; leave: string };
@@ -100,6 +100,7 @@ export function LeaveGuard({ dirty, question = DISCARD, onLeave }: { dirty: bool
   const [leaving, setLeaving] = useState<NavigationAction | null>(null);
   // The question stays saved while its tab is hidden.
   const focused = useTabShown();
+  const covered = useCovered();
   useEffect(() => {
     shell.setDirty(route.key, dirty ? { tab, question } : null);
     return () => shell.setDirty(route.key, null);
@@ -115,7 +116,7 @@ export function LeaveGuard({ dirty, question = DISCARD, onLeave }: { dirty: bool
   }, [leaving, navigation]);
   return (
     <Portal>
-      <Dialog visible={pending !== null && focused} onDismiss={() => setPending(null)}>
+      <Dialog visible={pending !== null && focused && !covered} onDismiss={() => setPending(null)}>
         <Dialog.Title accessibilityRole="header">{question.title}</Dialog.Title>
         <Dialog.Content><Text>{question.body}</Text></Dialog.Content>
         <Dialog.Actions>
@@ -137,9 +138,10 @@ export function LeaveGuard({ dirty, question = DISCARD, onLeave }: { dirty: bool
 
 // The question a hidden page with changes asks, shown on its own (log out with a form left open in another tab).
 export function QuestionDialog({ question, onStay, onLeave }: { question: Question | null; onStay(): void; onLeave(): void }) {
+  const covered = useCovered();
   return (
     <Portal>
-      <Dialog visible={question !== null} onDismiss={onStay}>
+      <Dialog visible={question !== null && !covered} onDismiss={onStay}>
         <Dialog.Title accessibilityRole="header">{question?.title}</Dialog.Title>
         <Dialog.Content><Text>{question?.body}</Text></Dialog.Content>
         <Dialog.Actions>

@@ -536,6 +536,25 @@ w3() {
   wait_for 'the app left after the Back gesture at the clean Today root' away
   launch
   wait_for 'Today after coming back' visible 'resource-id="today-root"'
+  # The same Back over the update stop at that clean root: the open Log out question takes it and closes, then the app leaves.
+  divert_app '{"status":426,"headers":{"Content-Type":"application/json"},"jsonBody":{"error":"update_required","minAppVersion":"99.0.0"}}'
+  foreground
+  wait_for 'the update stop over the clean Today root' visible 'text="Check again"'
+  flow tap-text.yaml -e TEXT='Log out'
+  wait_for 'the Log out question over the stop' visible 'text="Log out of Fytorium?"'
+  back_gesture
+  in_front || fail 'Back over the Log out question left the app'
+  question_closed() { shows 'text="Check again"' 'text="Log out of Fytorium\?"'; }
+  wait_for 'the Log out question closed by Back' question_closed
+  back_gesture
+  wait_for 'the app left after Back over the stop' away
+  undivert_app
+  launch
+  stop_or_today() { visible 'text="Check again"' || visible 'resource-id="today-root"'; }
+  wait_for 'the app back after the stop' stop_or_today
+  if visible 'text="Check again"'; then flow tap-text.yaml -e TEXT='Check again'; fi
+  wait_for 'Today after the stop cleared' visible 'resource-id="today-root"'
+  pass 'Back over the update stop closes its open Log out question first, then leaves the app'
   flow type-draft.yaml -e PLANT="$plant_name" -e TEXT='Back draft'
   maestro --device emulator-5554 test e2e/maestro/tap-today.yaml >/dev/null 2>&1 || fail 'tap Today'
   back_gesture

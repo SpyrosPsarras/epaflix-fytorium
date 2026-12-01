@@ -29,6 +29,9 @@ export const useTab = () => useContext(TabContext);
 // Whether that tab is the one shown: questions render above every tab, so a page's question shows only in its tab.
 // A page covered in its own stack still asks, since what it blocks (a reselect, a notification tap) acts there.
 export const TabShownContext = createContext(true);
+// True while the update stop covers the shell: its dialogs wait hidden, keeping their state, and Back is the stop's.
+export const CoveredContext = createContext(false);
+export const useCovered = () => useContext(CoveredContext);
 export const useTabShown = () => useContext(TabShownContext);
 
 const DepsContext = createContext<AppDeps | null>(null);

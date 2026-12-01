@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { Portal } from 'react-native-paper';
+import { CoveredContext } from './context';
 
 // Keeps the app mounted under a full-screen stop: nothing under it can be touched, typed into, read by a screen
 // reader or reached with Back, including its dialogs, and its state is still there when the stop clears.
@@ -23,7 +24,7 @@ export function Stoppable({ stop, onBack, children }: { stop: ReactNode | null; 
       <View style={{ flex: 1 }} pointerEvents={stopped ? 'none' : 'auto'}
         importantForAccessibility={stopped ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={stopped}>
         {/* The shell's dialogs render here, under the stop, not at the app's own portal host above it. */}
-        <Portal.Host>{children}</Portal.Host>
+        <CoveredContext.Provider value={stopped}><Portal.Host>{children}</Portal.Host></CoveredContext.Provider>
       </View>
       {stopped && <View style={StyleSheet.absoluteFill}>{stop}</View>}
     </View>

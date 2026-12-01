@@ -105,7 +105,10 @@ export function createSession(deps: Deps) {
         if (logoutWaiting) { logoutWaiting = false; recheckWaiting = false; reconnectWaiting = false; runLogout(); }
         // A reconnect that came during a check runs its own check once, if the stop is still up; it answers a
         // waiting recheck too.
-        if (reconnectWaiting) { reconnectWaiting = false; recheckWaiting = false; if (state.updateRequired) reconnect(); }
+        if (reconnectWaiting) {
+          reconnectWaiting = false;
+          if (state.updateRequired) { recheckWaiting = false; reconnect(); }
+        }
         if (recheckWaiting) { recheckWaiting = false; recheck(); }
         while (!state.busy && queued.length) handleRedirect(queued.shift()!);
       }

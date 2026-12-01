@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { Appbar, Button, List, Text, TextInput, useTheme } from 'react-native-paper';
 import { AboutPage } from '../screens/AboutPage';
 import { LogoutDialog } from '../screens/LogoutDialog';
-import { cachedServerVersion, matchesSearch, parsePlants, statusText, useCare, useDeps, useDraft, useTabShown, type Plant } from './context';
+import { cachedServerVersion, matchesSearch, parsePlants, statusText, useCare, useCovered, useDeps, useDraft, useTabShown, type Plant } from './context';
 import { LeaveGuard, QuestionDialog, useShell, type Hidden } from './guards';
 import { navigation as root, rootToTop, stackOf } from './actions';
 import type { RootParams, StackParams } from './routes';
@@ -103,17 +103,18 @@ export function TodayRoot() {
   const care = useCare();
   const deps = useDeps();
   const shell = useShell();
+  const covered = useCovered();
   // Today shown at start is covered by App's start refresh; restored elsewhere, Today reads when first shown.
   const [startScreen] = useState(() => navigation.isFocused());
   // W6-P9: with a form with changes in a hidden tab, Back here keeps the task instead of letting Android finish it.
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (shell.dirty.size === 0) return false;
+      if (covered || shell.dirty.size === 0) return false;
       deps.moveTaskToBack();
       return true;
     });
     return () => subscription.remove();
-  }, [deps, shell]));
+  }, [deps, shell, covered]));
   const plants = parsePlants(care.plants);
   const writer = care.member?.role === 'owner' || care.member?.role === 'family';
   return (

@@ -19,11 +19,11 @@ test('before the member is known nothing is restored', () => {
   expect(decideRestore({ restored: true, member: null, saved })).toEqual({ wipe: true });
 });
 
-test('the unbound stop question comes back only on a recreation, and a signed-in mount leaves the decision to the shell', () => {
-  for (const [loggedIn, restored, taken, cleared] of [[false, true, 1, 0], [false, false, 1, 1], [true, false, 0, 0]] as const) {
-    let takes = 0;
+test('the unbound stop question comes back on a recreation even when the navigation is wiped for want of a member', () => {
+  for (const restored of [true, false]) {
     let clears = 0;
-    decideStopQuestion({ loggedIn, takeRestored: () => { takes += 1; return restored; }, clear: () => { clears += 1; } });
-    expect({ loggedIn, restored, takes, clears }).toEqual({ loggedIn, restored, takes: taken, clears: cleared });
+    decideStopQuestion({ restored, clear: () => { clears += 1; } });
+    expect(decideRestore({ restored, member: null, saved: null }).wipe).toBe(true);
+    expect({ restored, clears }).toEqual({ restored, clears: restored ? 0 : 1 });
   }
 });
