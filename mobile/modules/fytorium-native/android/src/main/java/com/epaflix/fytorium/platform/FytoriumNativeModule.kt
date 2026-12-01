@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
@@ -74,12 +75,21 @@ class RequestOptions : Record {
     @Field val binary: Boolean = false
 }
 
+// The network and how it is carried, so the same network on another transport counts as a switch.
+private fun networkKey(network: Network, capabilities: NetworkCapabilities) =
+    "$network:" + (0..10).filter { capabilities.hasTransport(it) }.joinToString(",")
+
 class FytoriumNativeModule : Module() {
     private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(network: Network) = http.networkLost()
-        // A new default network, which NetInfo does not report when its type and reachability stay the same.
-        override fun onAvailable(network: Network) = this@FytoriumNativeModule.sendEvent("defaultNetwork", mapOf("network" to network.toString()))
+        // Kotlin's recheck: every capability change of a validated default network (it follows onAvailable). NetInfo
+        // reports none when type and reachability stay the same: another Wi-Fi, a VPN moving to mobile data.
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                this@FytoriumNativeModule.sendEvent("defaultNetwork", mapOf("network" to networkKey(network, capabilities)))
+            }
+        }
     }
 
     override fun definition() = ModuleDefinition {
@@ -103,7 +113,10 @@ class FytoriumNativeModule : Module() {
         Constant("isDebugBuild") { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
 
         Function("firstRun") { FirstRun.run(context) }
-        Function("defaultNetwork") { context.getSystemService(ConnectivityManager::class.java).activeNetwork?.toString() }
+        Function("defaultNetwork") {
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            connectivity.activeNetwork?.let { network -> connectivity.getNetworkCapabilities(network)?.let { networkKey(network, it) } }
+        }
         // N3: true once per activity creation from saved state; a later mount in the same process reads false.
         Function("consumeRestoredFromSavedState") { RestoreState.restored.also { RestoreState.restored = false } }
         // W6-P9: Back at Today's root with a draft waiting keeps the task instead of finishing the activity.

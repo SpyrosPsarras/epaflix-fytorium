@@ -7,6 +7,8 @@ import Native from '../modules/fytorium-native';
 import { createApi } from './api/client';
 import { Credentials } from './session/credentials';
 import { createConnectivity, metaProbe } from './connectivity';
+import type { NetInfoState } from '@react-native-community/netinfo';
+import { isOnline } from './online';
 import { createSession } from './session/controller';
 import { createPushRegistration } from './push/registration';
 import { pushTokens } from './push/tokens';
@@ -84,7 +86,10 @@ export const connection = createConnectivity({
   onNetworkChanged: () => { if (credentials.tokens()) void care.refresh(); },
   onStillOnline: () => { if (credentials.tokens()) void care.refresh('ifFailed'); },
   onLost: () => care.connectivityChanged(false),
-});if (Platform.OS === 'android') {
+});// One NetInfo state into the store: on Android the default-network events, not NetInfo's type, tell a switch.
+export const reportNetInfo = (state: NetInfoState) =>
+  connection.report(isOnline(state, Platform.OS), Platform.OS === 'android' ? undefined : state.type);
+if (Platform.OS === 'android') {
   connection.defaultNetwork(Native.defaultNetwork());
   Native.addListener('defaultNetwork', ({ network }) => connection.defaultNetwork(network));
 }

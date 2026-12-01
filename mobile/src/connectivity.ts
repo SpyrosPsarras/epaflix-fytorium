@@ -47,12 +47,16 @@ export function createConnectivity(deps: {
     online: () => online,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     report,
-    // Android: the system's default network changed. NetInfo stays silent on a switch between two Wi-Fi networks,
-    // so this, not NetInfo's type, is the switch Kotlin refreshes on (onAvailable).
+    // Android: a capability change of the validated default network, as Kotlin's recheck sees them. Another network
+    // or transport is a switch; the same one is a repeat report. NetInfo is silent on both when type and
+    // reachability stay the same, so this, not NetInfo's type, tells a switch on Android. The first one only seeds.
     defaultNetwork(id: string | null) {
-      const switched = defaultNetwork !== null && id !== null && id !== defaultNetwork;
-      if (id !== null) defaultNetwork = id;
-      if (switched && online) deps.onNetworkChanged?.();
+      if (id === null) return;
+      const previous = defaultNetwork;
+      defaultNetwork = id;
+      if (previous === null || !online) return;
+      if (id !== previous) deps.onNetworkChanged?.();
+      else deps.onStillOnline?.();
     },
     async probe() {
       if (online) return;

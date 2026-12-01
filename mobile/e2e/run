@@ -349,6 +349,9 @@ stop_driver() {
   adb shell am force-stop dev.mobile.maestro >/dev/null 2>&1; adb shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1
   sleep 3
 }
+# Every Maestro run starts from a stopped driver: a run can otherwise reach the last run's driver as it dies, or one
+# a uiautomator dump took UiAutomation from (DeviceServerDiedException on viewHierarchy).
+maestro() { stop_driver; command maestro "$@"; }
 dump() {
   dump_once && return 0
   stop_driver
@@ -497,8 +500,6 @@ w3() {
   adb shell rm -f /sdcard/c.xml
   adb shell uiautomator dump --compressed /sdcard/c.xml >/dev/null && adb shell cat /sdcard/c.xml | grep -q 'text="Check again"' || fail 'no accessibility dump of the update stop'
   ! adb shell cat /sdcard/c.xml | grep -q 'text="Stop draft"' || fail 'the covered draft is visible to accessibility services'
-  # That dump took UiAutomation from Maestro's driver, which the next flow would otherwise reach as it dies.
-  stop_driver
   undivert_app
   flow tap-text.yaml -e TEXT='Check again'
   wait_for 'the draft after the stop cleared' visible 'text="Stop draft"'

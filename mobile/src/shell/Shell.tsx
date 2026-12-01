@@ -168,7 +168,6 @@ export function Shell({ member, theme, initialState, onState, subscribeOpenHome 
           lazy: !applied.initialState,
           tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name={ICONS[route.name as TabName]} color={color} size={size} />,
           tabBarButtonTestID: `tab-${route.name}`,
-          tabBarAccessibilityLabel: route.name,
         })}
         screenListeners={({ navigation: tabNavigation, route }) => ({
           tabPress: (event) => {

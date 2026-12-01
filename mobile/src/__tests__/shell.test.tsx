@@ -1,4 +1,5 @@
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { back, press, selected, setup, systemBack, tab } from './helpers/shell';
 import { useSaving } from '../shell/guards';
@@ -976,4 +977,21 @@ test('a plant page moved to another plant shows nothing of the first while the n
   expect(within(screen.getByTestId('plant-p2')).queryByText('Synthetic fern')).toBeNull();
   expect(screen.queryByText('file:///photos/c1.jpg')).toBeNull();
   await act(async () => { release(); });
+});
+
+test('W6-P24: on a landscape iPhone the tabs keep 49 points above the inset, and VoiceOver hears each as a tab', async () => {
+  const metrics = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 47, bottom: 21 } };
+  const h = await setup();
+  await h.view.rerender(<SafeAreaProvider initialMetrics={metrics}>{h.tree()}</SafeAreaProvider>);
+  // React Navigation sizes the bar from the frame its container lays out at.
+  type Host = { props: Record<string, unknown>; children: (Host | string)[] };
+  const hosts = (node: Host): Host[] => [node, ...node.children.filter((child): child is Host => typeof child !== 'string').flatMap(hosts)];
+  for (const container of hosts(screen.root as unknown as Host).filter((node) => typeof node.props.onLayout === 'function')) {
+    await fireEvent(container as never, 'layout', { nativeEvent: { layout: metrics.frame } });
+  }
+  let node = screen.getByTestId('tab-Today').parent;
+  while (node && StyleSheet.flatten(node.props.style)?.height === undefined) node = node.parent;
+  expect(Platform.OS).toBe('ios');
+  expect(StyleSheet.flatten(node!.props.style).height).toBe(70);
+  expect(screen.getByLabelText(/^Today, tab, 1 of \d$/)).toBeTruthy();
 });

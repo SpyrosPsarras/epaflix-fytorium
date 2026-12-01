@@ -9,9 +9,8 @@ import { MD3DarkTheme, MD3LightTheme, PaperProvider, Text } from 'react-native-p
 import Native from '../modules/fytorium-native';
 import { palette } from './theme';
 import { REDIRECT_URI } from './session/pkce';
-import { appVersion, care, clearStopQuestion, connection, drafts, stopQuestionStore, navigationStore, photos, push, session } from './services';
+import { appVersion, care, clearStopQuestion, connection, drafts, stopQuestionStore, navigationStore, photos, push, reportNetInfo, session } from './services';
 import { refreshInBackground } from './refresh';
-import { isOnline } from './online';
 import { openHomeSubscriber } from './push/openHome';
 import { decideStopQuestion, startShell } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
@@ -40,7 +39,7 @@ function ShellHost({ member, theme }: { member: Member | null; theme: Theme }) {
 NetInfo.configure({ useNativeReachability: true, reachabilityShouldRun: () => false });
 
 function useOnline(): boolean {
-  useEffect(() => NetInfo.addEventListener((state) => connection.report(isOnline(state, Platform.OS), Platform.OS === 'android' ? undefined : state.type)), []);
+  useEffect(() => NetInfo.addEventListener((state) => reportNetInfo(state)), []);
   return useSyncExternalStore(connection.subscribe, connection.online);
 }
 

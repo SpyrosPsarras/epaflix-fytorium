@@ -91,15 +91,16 @@ test('an online report after an answered probe is not a switch: the offline repo
   expect(h.events).toEqual(['still', 'lost', 'back', 'still']);
 });
 
-test('Android: a new default network while online is a switch even when NetInfo reports the same type and nothing else', () => {
+test('Android: another default network or transport while online is a switch, the same one a repeat report', () => {
   const h = setup(async () => ({ status: 200 }));
-  h.connection.defaultNetwork('100');
+  h.connection.defaultNetwork('100:1');
   h.connection.report(true);
-  h.connection.defaultNetwork('101');
-  h.connection.defaultNetwork('101');
+  h.connection.defaultNetwork('101:1');
+  h.connection.defaultNetwork('101:1');
+  h.connection.defaultNetwork('101:0,4');
   h.connection.report(false);
-  h.connection.defaultNetwork('102');
+  h.connection.defaultNetwork('102:1');
   h.connection.report(true);
   h.connection.defaultNetwork(null);
-  expect(h.events).toEqual(['still', 'switched', 'lost', 'back']);
+  expect(h.events).toEqual(['still', 'switched', 'still', 'switched', 'lost', 'back']);
 });
