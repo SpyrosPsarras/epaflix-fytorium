@@ -75,6 +75,8 @@ export const push = createPushRegistration({
 export const connection = createConnectivity({
   request: metaProbe(Native.request, serverUrl, appVersion),
   onBack: () => {
+    // A version stop that a check without a connection left up gets its check now the network is back.
+    if (session.get().updateRequired) session.recheck();
     void push.sync();
     if (credentials.tokens()) void care.refresh();
     care.returned();

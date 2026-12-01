@@ -172,7 +172,7 @@ test('Check again retries the data reads even when the version check cannot reac
   expect(h.session.get().message).toBe('Checking needs a connection.');
 });
 
-test('a 426 that arrives while Check again is checking is answered by that check, and its message stays', async () => {
+test('a 426 while Check again holds the stop starts no second version check, and the check result stands', async () => {
   const h = harness();
   h.metas.push('offline');
   h.session.checkAgain(() => '10:00');
@@ -195,13 +195,45 @@ test('Check again keeps the session stop up from the tap until the version check
   expect(h.session.get().updateRequired).toBe(false);
 });
 
-test('an automatic recheck after Check again keeps its message', async () => {
+test('a 426 after an offline Check again starts no version check while the stop is still up', async () => {
   const h = harness();
   h.metas.push('offline');
   h.session.checkAgain(() => '10:00');
   await settle();
-  h.metas.push({ status: 426, body: '' });
   h.session.updateRequired('3.1.0');
   await settle();
+  expect(h.metaCalls.count).toBe(1);
   expect(h.session.get().message).toBe('Checking needs a connection.');
+});
+
+test('Check again lifts the version stop only on a reply it can read that says the app is current', async () => {
+  const h = harness();
+  h.metas.push({ status: 200, body: '<html>proxy</html>' });
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true, message: "Fytorium isn't responding. Try again." });
+  h.metas.push({ status: 503, body: '' });
+  h.session.checkAgain(() => '10:01');
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true, message: "Fytorium isn't responding. Try again." });
+  h.metas.push({ status: 200, body: '{"minAppVersion":null}' });
+  h.session.checkAgain(() => '10:02');
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: false, minAppVersion: null });
+});
+
+test('a check that finds the app current forgets the old minimum', async () => {
+  const h = harness();
+  h.metas.push({ status: 200, body: '{"minAppVersion":"3.0.0"}' });
+  h.session.start();
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: true, minAppVersion: '3.0.0' });
+  h.metas.push({ status: 200, body: '{"minAppVersion":"1.0.0"}' });
+  h.session.checkAgain(() => '10:00');
+  await settle();
+  expect(h.session.get()).toMatchObject({ updateRequired: false, minAppVersion: null });
+  h.metas.push('offline');
+  h.session.checkAgain(() => '10:01');
+  await settle();
+  expect(h.session.get().minAppVersion).toBeNull();
 });

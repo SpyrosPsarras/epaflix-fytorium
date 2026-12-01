@@ -15,7 +15,8 @@ import { isOnline } from './online';
 import { openHomeSubscriber } from './push/openHome';
 import { decideRestore } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
-import { DepsProvider } from './shell/context';
+import { DepsProvider, useSavedFlag } from './shell/context';
+import { pageKey } from './shell/routes';
 import { ShellProvider } from './shell/guards';
 import { Shell } from './shell/Shell';
 import { Stoppable } from './shell/Stoppable';
@@ -60,6 +61,7 @@ export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.get);
   const careState = useSyncExternalStore(care.subscribe, care.get);
   const online = useOnline();
+  const [stopConfirming, setStopConfirming] = useSavedFlag(drafts, careState.member ? pageKey(memberKey(careState.member), 'update-stop', 'logout') : null);
 
   useEffect(() => {
     session.start();
@@ -119,8 +121,8 @@ export default function App() {
   // W5a-P12: the stop shows while the version check says so, or while a data read's 426 has not been lifted by a
   // full refresh that succeeded.
   const stop = state.updateRequired || (state.loggedIn && careState.updateRequired) ? page(
-    <UpdateStop appVersion={appVersion} minimum={state.updateRequired ? state.minAppVersion : null}
-      message={state.message ?? (state.busy ? null : dataStopMessage(careState))} busy={state.busy} online={online}
+    <UpdateStop confirming={state.loggedIn ? stopConfirming : undefined} onConfirming={state.loggedIn ? setStopConfirming : undefined} appVersion={appVersion} minimum={state.updateRequired ? state.minAppVersion : null}
+      message={state.message ?? (state.busy || careState.busy ? null : dataStopMessage(careState))} busy={state.busy} online={online}
       onObtainium={obtainium} onCheckAgain={() => session.checkAgain(clock)} onLogout={() => session.logout()} />,
   ) : null;
 

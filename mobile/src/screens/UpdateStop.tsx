@@ -9,8 +9,12 @@ const UPDATE_URL = Platform.OS === 'ios' ? 'itms-beta://' : 'https://github.com/
 export function UpdateStop(props: {
   appVersion: string; minimum: string | null; message: string | null; busy: boolean; online: boolean;
   onObtainium: (() => void) | null; onCheckAgain(): void; onLogout(): void;
+  // A signed-in stop keeps its open Log out question across activity recreation; without these it is local.
+  confirming?: boolean; onConfirming?(value: boolean): void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [own, setOwn] = useState(false);
+  const confirming = props.confirming ?? own;
+  const setConfirming = props.onConfirming ?? setOwn;
   return (
     <View style={{ gap: 12 }}>
       <Text variant="headlineMedium" accessibilityRole="header">Update Fytorium</Text>

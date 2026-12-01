@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRoute } from '@react-navigation/native';
 import type { Repository, CareState } from '../data/repository';
 import type { PhotoCache } from '../data/photos';
@@ -57,6 +57,21 @@ export function useDraft<T>(name: string, initial: T): [T, (value: T) => void] {
   const key = pageKey(useMemberKey(), useRoute().key, name);
   const [value, setValue] = useState<T>(() => drafts.get<T>(key) ?? initial);
   return [value, (next: T) => { setValue(next); drafts.put(key, next); }];
+}
+
+// An open question outside any page (the update stop's Log out) kept like a page draft: read after the N3
+// decision ran in the first render, so a cold start, which wiped the drafts, never brings it back (W5a-P5).
+export function useSavedFlag(drafts: Drafts, key: string | null): [boolean, (value: boolean) => void] {
+  const [value, setValue] = useState(false);
+  // An effect on purpose: the N3 decision that wipes drafts on a cold start runs in the shell's first render,
+  // after this component's own state is set up.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (key && drafts.get<boolean>(key)) setValue(true); }, [drafts, key]);
+  return [value, (next: boolean) => {
+    setValue(next);
+    if (!key) return;
+    if (next) drafts.put(key, true); else drafts.remove(key);
+  }];
 }
 
 export type Plant = { id: string; name: string; scientificName: string | null; siteName: string | null; coverPhotoId: string | null };

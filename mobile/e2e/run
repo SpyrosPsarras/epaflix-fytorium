@@ -253,7 +253,7 @@ w2() {
   airplane enable
   flow logout.yaml -e EXPECT="This phone is offline, so you can't log in again until it reconnects. Plants and photos saved on this phone are removed."
   [ -z "$(q "SELECT revoked_at FROM app_devices WHERE id = '$second'")" ] || fail 'offline logout reached the server'
-  # Android writes shared preferences asynchronously and moves the file aside while it does; read until it is there.
+  # The flag file can be mid-rewrite (moved aside) when read just after the logout; read until it is there.
   wait_for 'push_reset_pending after the offline logout' flag push_reset_pending
   airplane disable
   wait_ready "$E2E_GUEST_NETWORK_TIMEOUT" 'Guest network back after airplane mode: validated, app and oidc HTTP' online_again

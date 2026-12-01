@@ -43,30 +43,35 @@ export function createSession(deps: Deps) {
     listeners.forEach((listener) => listener());
   }
 
-  async function checkVersionNow() {
+  // What /api/meta says: the app is current, needs an update, or the check failed (an error status or a 200 that
+  // cannot be read), which leaves the stop as it was. A 404 is an older server without /api/meta: current.
+  async function checkVersionNow(): Promise<'current' | 'required' | 'failed'> {
     const response = await deps.api.request('/api/meta');
     let minimum: string | null = null;
     let server: string | null = null;
+    let readable = false;
     try {
       const json = JSON.parse(response.body);
-      if (typeof json?.minAppVersion === 'string' && json.minAppVersion.trim()) minimum = json.minAppVersion;
+      const named = json?.minAppVersion;
+      readable = typeof json === 'object' && json !== null && !Array.isArray(json) && (named === undefined || named === null || typeof named === 'string');
+      if (typeof named === 'string' && named.trim()) minimum = named;
       if (typeof json?.serverVersion === 'string') server = json.serverVersion;
     } catch { /* a 426 or 404 has no usable body */ }
     let required: boolean | null = null;
     if (response.status === 426) required = true;
-    else if (response.status >= 200 && response.status < 300) required = requiresUpdate(response.status, response.body, deps.appVersion);
-    if (required !== null) {
-      set({
-        updateRequired: required, minAppVersion: minimum ?? state.minAppVersion,
-        ...(server ? { serverVersion: server, serverVersionAt: Date.now() } : {}),
-      });
-    }
+    else if (response.status === 404) required = false;
+    else if (response.status >= 200 && response.status < 300 && readable) required = requiresUpdate(response.status, response.body, deps.appVersion);
+    if (required === null) return 'failed';
+    set({
+      updateRequired: required, minAppVersion: required ? minimum ?? state.minAppVersion : null,
+      ...(server ? { serverVersion: server, serverVersionAt: Date.now() } : {}),
+    });
+    return required ? 'required' : 'current';
   }
 
-  // `keepMessage`: the automatic recheck leaves the message of a manual check that came before it.
-  function work(action: () => Promise<void>, offline = OFFLINE, keepMessage = false) {
+  function work(action: () => Promise<void>, offline = OFFLINE) {
     if (state.busy) return;
-    set({ busy: true, ...(keepMessage ? {} : { message: null }) });
+    set({ busy: true, message: null });
     void (async () => {
       try {
         await action();
@@ -98,12 +103,9 @@ export function createSession(deps: Deps) {
     });
   }
 
-  // A recheck asked for while Check again is checking is answered by that check, so its message stays.
-  let checking = false;
   function recheck() {
-    if (checking) return;
     if (state.busy) recheckWaiting = true;
-    else work(async () => { await checkVersionNow(); }, OFFLINE, true);
+    else work(async () => { await checkVersionNow(); });
   }
 
   return {
@@ -149,18 +151,15 @@ export function createSession(deps: Deps) {
       // Each accepted Check again also retries the data reads, beside the version check and whatever it answers
       // (Kotlin onCheckAgain, W5a-P12); the automatic recheck after a 426 does not, so a server whose data routes
       // and /api/meta disagree cannot make the app loop.
-      checking = true;
       // The session's own stop is up from the tap until the version check confirms the app is current; with the
-      // data side, both checks have to pass before the shell shows (W5a-P12).
+      // data side, both checks have to pass before the shell shows (W5a-P12). While it is up, a 426 meanwhile
+      // starts no second version check.
       set({ updateRequired: true });
       deps.onCheckAgain?.();
       work(async () => {
-        try {
-          await checkVersionNow();
-        } finally {
-          checking = false;
-        }
-        if (state.updateRequired) set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
+        const result = await checkVersionNow();
+        if (result === 'required') set({ message: `Still needs ${state.minAppVersion ?? 'a newer Fytorium'} or newer. Checked ${checkedAt()}.` });
+        if (result === 'failed') set({ message: "Fytorium isn't responding. Try again." });
       }, 'Checking needs a connection.');
     },
     copyDiagnostics(appVersion: string): string {
