@@ -78,11 +78,13 @@ class FytoriumNativeModule : Module() {
     private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(network: Network) = http.networkLost()
+        // A new default network, which NetInfo does not report when its type and reachability stay the same.
+        override fun onAvailable(network: Network) = this@FytoriumNativeModule.sendEvent("defaultNetwork", mapOf("network" to network.toString()))
     }
 
     override fun definition() = ModuleDefinition {
         Name("FytoriumNative")
-        Events("liveRefresh", "openHome", "redirect")
+        Events("liveRefresh", "openHome", "redirect", "defaultNetwork")
 
         OnCreate {
             instance = this@FytoriumNativeModule
@@ -101,6 +103,7 @@ class FytoriumNativeModule : Module() {
         Constant("isDebugBuild") { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
 
         Function("firstRun") { FirstRun.run(context) }
+        Function("defaultNetwork") { context.getSystemService(ConnectivityManager::class.java).activeNetwork?.toString() }
         // N3: true once per activity creation from saved state; a later mount in the same process reads false.
         Function("consumeRestoredFromSavedState") { RestoreState.restored.also { RestoreState.restored = false } }
         // W6-P9: Back at Today's root with a draft waiting keeps the task instead of finishing the activity.

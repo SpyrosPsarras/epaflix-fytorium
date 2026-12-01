@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { CommonActions, NavigationContainer, useIsFocused, type NavigationState, type Theme } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -158,6 +158,8 @@ export function Shell({ member, theme, initialState, onState, subscribeOpenHome 
       }}>
       <Tab.Navigator
         backBehavior="firstRoute"
+        // W6-P24: React Navigation's default 49 points everywhere, also on a landscape iPhone, where it would be 32.
+        tabBar={(props) => <BottomTabBar {...props} style={{ height: 49 + props.insets.bottom }} />}
         screenOptions={({ route }) => ({
           headerShown: false,
           // As Kotlin's showTabs: the bar gives the keyboard its place.

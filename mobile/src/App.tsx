@@ -40,7 +40,7 @@ function ShellHost({ member, theme }: { member: Member | null; theme: Theme }) {
 NetInfo.configure({ useNativeReachability: true, reachabilityShouldRun: () => false });
 
 function useOnline(): boolean {
-  useEffect(() => NetInfo.addEventListener((state) => connection.report(isOnline(state, Platform.OS), state.type)), []);
+  useEffect(() => NetInfo.addEventListener((state) => connection.report(isOnline(state, Platform.OS), Platform.OS === 'android' ? undefined : state.type)), []);
   return useSyncExternalStore(connection.subscribe, connection.online);
 }
 

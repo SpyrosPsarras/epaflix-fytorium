@@ -84,7 +84,11 @@ export const connection = createConnectivity({
   onNetworkChanged: () => { if (credentials.tokens()) void care.refresh(); },
   onStillOnline: () => { if (credentials.tokens()) void care.refresh('ifFailed'); },
   onLost: () => care.connectivityChanged(false),
-});
+});if (Platform.OS === 'android') {
+  connection.defaultNetwork(Native.defaultNetwork());
+  Native.addListener('defaultNetwork', ({ network }) => connection.defaultNetwork(network));
+}
+
 
 // N9: on iOS the SQLite folder (cache, drafts, navigation, key-value store) is excluded from backup before anything opens.
 if (Platform.OS === 'ios') {

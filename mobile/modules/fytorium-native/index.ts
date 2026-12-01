@@ -35,6 +35,9 @@ type NativeModule = {
   cancelRefresh(): void;
   request(options: RequestOptions): Promise<RawResponse>;
   addListener(event: 'liveRefresh' | 'openHome' | 'redirect', listener: () => void): EventSubscription;
+  // Android only: the default network's id, and an event when another one becomes the default.
+  defaultNetwork(): string | null;
+  addListener(event: 'defaultNetwork', listener: (event: { network: string }) => void): EventSubscription;
 };
 
 export default requireNativeModule<NativeModule>('FytoriumNative');

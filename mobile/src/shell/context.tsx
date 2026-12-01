@@ -32,10 +32,11 @@ export const TabShownContext = createContext(true);
 // True while the update stop covers the shell: its dialogs wait hidden, keeping their state, and Back is the stop's.
 export const CoveredContext = createContext(false);
 export const useCovered = () => useContext(CoveredContext);
-// Android sends Back to the app when the shell wants it, or when the stop's Log out question is on screen; a
-// restored question still waiting for its stop is not.
+// Android sends Back to the app when the shell wants it; under the stop, only while its Log out question is on
+// screen (Kotlin turns the shell's handlers off under the stop). A restored question still waiting for its stop is
+// not on screen.
 export const appTakesBack = (input: { shell: boolean; stopShown: boolean; questionOpen: boolean }) =>
-  input.shell || (input.stopShown && input.questionOpen);
+  (input.stopShown ? input.questionOpen : input.shell);
 export const useTabShown = () => useContext(TabShownContext);
 
 const DepsContext = createContext<AppDeps | null>(null);

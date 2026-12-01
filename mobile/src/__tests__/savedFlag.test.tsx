@@ -63,4 +63,6 @@ test('Back goes to the app for the stop question only while its stop shows, so a
   expect(appTakesBack({ shell: false, stopShown: true, questionOpen: true })).toBe(true);
   expect(appTakesBack({ shell: false, stopShown: true, questionOpen: false })).toBe(false);
   expect(appTakesBack({ shell: true, stopShown: false, questionOpen: false })).toBe(true);
+  expect(appTakesBack({ shell: true, stopShown: true, questionOpen: false })).toBe(false);
+  expect(appTakesBack({ shell: true, stopShown: true, questionOpen: true })).toBe(true);
 });

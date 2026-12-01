@@ -22,6 +22,7 @@ export function createConnectivity(deps: {
 }) {
   let online = true;
   let network: string | undefined;
+  let defaultNetwork: string | null = null;
   // Counts reports, so a probe answer that comes after a newer report is ignored.
   let reports = 0;
   const listeners = new Set<() => void>();
@@ -46,6 +47,13 @@ export function createConnectivity(deps: {
     online: () => online,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     report,
+    // Android: the system's default network changed. NetInfo stays silent on a switch between two Wi-Fi networks,
+    // so this, not NetInfo's type, is the switch Kotlin refreshes on (onAvailable).
+    defaultNetwork(id: string | null) {
+      const switched = defaultNetwork !== null && id !== null && id !== defaultNetwork;
+      if (id !== null) defaultNetwork = id;
+      if (switched && online) deps.onNetworkChanged?.();
+    },
     async probe() {
       if (online) return;
       const seen = reports;

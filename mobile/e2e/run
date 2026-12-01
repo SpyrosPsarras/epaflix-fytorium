@@ -315,9 +315,22 @@ divert_app() {
   divert="-p tcp -d $app_ip --dport 3000 -j DNAT --to-destination $fakes_ip:8080"
   adb shell su 0 iptables -t nat -I OUTPUT $divert || fail 'could not divert app:3000'
 }
+# As divert_app, but only /api/me gets the response; every other app:3000 request goes on to the stack.
+divert_me() {
+  divert_app "$1"
+  curl -fsS -X PUT "http://fakes:8080/__admin/mappings/$stub" -H 'Content-Type: application/json' \
+    -d "{\"priority\":1,\"request\":{\"urlPath\":\"/api/me\",\"headers\":{\"Host\":{\"equalTo\":\"app:3000\"}}},\"response\":$1}" >/dev/null \
+    || fail 'the /api/me stub was not narrowed'
+  proxy=$(curl -fsS -X POST http://fakes:8080/__admin/mappings -H 'Content-Type: application/json' \
+    -d '{"priority":5,"request":{"urlPattern":".*","headers":{"Host":{"equalTo":"app:3000"}}},"response":{"proxyBaseUrl":"http://app:3000"}}' \
+    | sed -n 's/^ *"id" *: *"\([^"]*\)".*/\1/p' | head -n 1)
+  [ -n "$proxy" ] || fail 'the app:3000 proxy stub was not created'
+}
 undivert_app() {
   adb shell su 0 iptables -t nat -D OUTPUT $divert
   curl -fsS -X DELETE "http://fakes:8080/__admin/mappings/$stub" >/dev/null
+  [ -z "${proxy:-}" ] || curl -fsS -X DELETE "http://fakes:8080/__admin/mappings/$proxy" >/dev/null
+  proxy=
 }
 work_live() {
   for suffix in '' -wal -shm; do app_file "no_backup/androidx.work.workdb$suffix" > "/tmp/work.db$suffix" 2>/dev/null || rm -f "/tmp/work.db$suffix"; done
@@ -517,8 +530,11 @@ w3() {
   wait_for 'Find after the activity came back' visible 'text="Synthetic W3"'
   visible 'resource-id="find-search"' || fail 'the notification start ran again and closed Find'
   pass 'A notification start opens Today once, Find keeps its query after recreation, and the keyboard hides the tab bar'
-  # One Back closes the restored Find (after the keyboard, if it came up); Android keeps the app in front.
-  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+  # The restored Find leaves the keyboard the user closed closed (W6-P13); one Back closes Find, and Android keeps
+  # the app in front.
+  sleep 2
+  ! adb shell dumpsys input_method | grep -q 'mInputShown=true' || fail 'the restored Find opened the keyboard again'
+  visible 'resource-id="tab-Today"' || fail 'no tab bar over the restored Find'
   adb shell input keyevent KEYCODE_BACK
   find_back() {
     adb shell dumpsys window | grep -q "mCurrentFocus=.*$package" || fail 'Back from the restored Find left the app'
@@ -601,6 +617,32 @@ w3() {
   [ "$(work_state fytorium-care-refresh)" = 5 ] || fail 'logout did not cancel the 6-hour refresh'
   [ "$(app_db 'SELECT count(*) FROM cached_care')" = 0 ] || fail 'logout left cached care'
   pass 'Logout cancelled the 6-hour refresh and wiped the cache'
+
+  # Signed in before any member is known (/api/me answers 426 from the login on): the stop's open Log out question
+  # comes back after process death, and a fresh start leaves it closed.
+  divert_me '{"status":426,"headers":{"Content-Type":"application/json"},"jsonBody":{"error":"update_required","minAppVersion":"99.0.0"}}'
+  flow login.yaml -e SUBJECT="$owner"
+  wait_for 'the update stop with no member' visible 'text="Check again"'
+  [ "$(app_db 'SELECT count(*) FROM cached_care')" = 0 ] || fail 'a member was cached although /api/me answered 426'
+  flow tap-text.yaml -e TEXT='Log out'
+  wait_for 'the Log out question with no member' visible 'text="Log out of Fytorium?"'
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  end_process
+  launch
+  wait_for 'the Log out question after process death' visible 'text="Log out of Fytorium?"'
+  adb shell am force-stop "$package"
+  launch
+  wait_for 'the update stop after a fresh start' visible 'text="Check again"'
+  sleep 3
+  shows 'text="Check again"' 'text="Log out of Fytorium\?"' || fail 'the Log out question came back after a fresh start'
+  pass 'With no member yet, the update stop keeps its open Log out question through process death, not a fresh start'
+  flow tap-text.yaml -e TEXT='Log out'
+  dump || fail 'no window dump of the Log out question'
+  set -- $(bounds 'resource-id="logout-confirm"')
+  [ $# = 4 ] || fail 'no Log out button in the question'
+  adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  wait_for 'the login page after logging out from the stop' visible 'text="Log in"'
+  undivert_app
   api "$token" DELETE "/api/plants/$plant" "{\"confirm_name\":\"$plant_name\"}" >/dev/null || true
   api "$token" DELETE "/api/sites/$site" >/dev/null || true
 }
