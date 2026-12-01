@@ -15,7 +15,7 @@ import { isOnline } from './online';
 import { openHomeSubscriber } from './push/openHome';
 import { decideStopQuestion, startShell } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
-import { DepsProvider, useSavedFlag } from './shell/context';
+import { appTakesBack, DepsProvider, useSavedFlag } from './shell/context';
 import { pageKey } from './shell/routes';
 import { ShellProvider } from './shell/guards';
 import { Shell } from './shell/Shell';
@@ -46,8 +46,8 @@ function useOnline(): boolean {
 
 const clock = () => new Date().toTimeString().slice(0, 8);
 // Back goes to the app when the shell wants it or the stop's Log out question is open (W6-P11).
-const back = { shell: false, question: false };
-const pushBack = () => Native.setBackHandled(back.shell || back.question);
+const back = { shell: false, stopShown: false, questionOpen: false };
+const pushBack = () => Native.setBackHandled(appTakesBack(back));
 const setBackHandled = (value: boolean) => { back.shell = value; pushBack(); };
 // The stop held only by the data side says why: the version is fine, but the data has not loaded since.
 const dataStopMessage = (care: { offline: boolean; serverUnavailable: boolean }) =>
@@ -76,8 +76,7 @@ export default function App() {
   // Until the start's version and care checks have answered, a restored question waits for its stop to come back.
   const stopSettled = !state.busy && !careState.busy;
   const [stopConfirming, setStopConfirming] = useSavedFlag(questionStore, questionId, stopShown, stopSettled);
-  // A restored question waiting for its stop is not on screen, so Back stays Android's until the stop shows.
-  useEffect(() => { back.question = stopShown && stopConfirming; pushBack(); }, [stopShown, stopConfirming]);
+  useEffect(() => { back.stopShown = stopShown; back.questionOpen = stopConfirming; pushBack(); }, [stopShown, stopConfirming]);
 
   useEffect(() => {
     session.start();

@@ -415,12 +415,14 @@ export function FindPage() {
   const navigation = useNavigation<Nav>();
   const [query, setQuery] = useDraft('query', '');
   // W6-P13 focuses the field once, when Find opens; a restored Find keeps a keyboard the user closed closed.
+  // A Find rebuilt under the update stop (a role change) does not take the keyboard from it.
   const [focusedOnce, setFocusedOnce] = useDraft('focused', false);
+  const covered = useCovered();
   const plants = parsePlants(useCare().plants).filter((plant) => matchesSearch(plant, query));
   return (
     <View style={{ flex: 1 }}>
       <StatusLine />
-      <TextInput label="Search plants" testID="find-search" value={query} onChangeText={setQuery} autoFocus={!focusedOnce}
+      <TextInput label="Search plants" testID="find-search" value={query} onChangeText={setQuery} autoFocus={!focusedOnce && !covered}
         onFocus={() => { if (!focusedOnce) setFocusedOnce(true); }} style={{ margin: 16 }} />
       {/* The native stack keeps the keyboard up across a push; the plant page opens without it (and with its tab bar). */}
       <PlantRows plants={plants} query={query} open={(plant) => { Keyboard.dismiss(); navigation.navigate('Plant', { id: plant.id }); }} />

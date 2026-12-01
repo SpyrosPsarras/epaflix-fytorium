@@ -331,11 +331,14 @@ work_state() {
 # Maestro's driver can stay registered with UiAutomation after a flow, and then every uiautomator dump fails
 # ("UiAutomationService already registered"); a failed dump stops the driver and tries once more.
 dump_once() { adb shell rm -f /sdcard/w.xml || return 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 && adb shell test -s /sdcard/w.xml; }
+# The stopped driver needs a moment to go, or the next Maestro run can connect to it as it dies.
+stop_driver() {
+  adb shell am force-stop dev.mobile.maestro >/dev/null 2>&1; adb shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1
+  sleep 3
+}
 dump() {
   dump_once && return 0
-  adb shell am force-stop dev.mobile.maestro >/dev/null 2>&1; adb shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1
-  # The stopped driver needs a moment to go, or the next Maestro run can connect to it as it dies.
-  sleep 3
+  stop_driver
   dump_once
 }
 visible() { dump && adb shell cat /sdcard/w.xml | grep -q "$1"; }
@@ -481,6 +484,8 @@ w3() {
   adb shell rm -f /sdcard/c.xml
   adb shell uiautomator dump --compressed /sdcard/c.xml >/dev/null && adb shell cat /sdcard/c.xml | grep -q 'text="Check again"' || fail 'no accessibility dump of the update stop'
   ! adb shell cat /sdcard/c.xml | grep -q 'text="Stop draft"' || fail 'the covered draft is visible to accessibility services'
+  # That dump took UiAutomation from Maestro's driver, which the next flow would otherwise reach as it dies.
+  stop_driver
   undivert_app
   flow tap-text.yaml -e TEXT='Check again'
   wait_for 'the draft after the stop cleared' visible 'text="Stop draft"'

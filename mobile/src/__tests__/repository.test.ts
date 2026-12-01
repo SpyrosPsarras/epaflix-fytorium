@@ -756,6 +756,25 @@ test('a repeat online report reads again after a plant-list read alone said Fyto
   expect(h.repository.get().serverUnavailable).toBe(false);
 });
 
+test('a repeat online report during a full refresh that works reads again after a newer plant-list read failed', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  let release!: () => void;
+  h.route('/api/tasks?view=upcoming', () => new Promise((resolve) => { release = () => resolve({ body: UPCOMING }); }));
+  const running = h.repository.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.route('/api/plants', () => ({ status: 503 }));
+  await h.repository.refreshPlants();
+  expect(h.repository.get().serverUnavailable).toBe(true);
+  const repeat = h.repository.refresh('ifFailed');
+  h.route('/api/plants', () => ({ body: PLANTS }));
+  h.route('/api/tasks?view=upcoming', () => ({ body: UPCOMING }));
+  release();
+  await Promise.all([running, repeat]);
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(3);
+  expect(h.repository.get().serverUnavailable).toBe(false);
+});
+
 test('a plant-list read that works does not cancel the retry a failed full refresh needs', async () => {
   const h = setup();
   await h.repository.refresh();

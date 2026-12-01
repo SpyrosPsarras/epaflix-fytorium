@@ -601,6 +601,15 @@ test('W6-P13: Find shows the status line, and a restored Find does not focus its
   await restored.unmount();
 });
 
+test('W6-P13: a Find rebuilt for a new role under the update stop does not take the keyboard', async () => {
+  const h = await setup();
+  await press(within(screen.getByTestId('today-root')).getByText('Find a plant'));
+  await fireEvent(screen.getByTestId('find-search'), 'focus');
+  await h.view.rerender(h.tree(undefined, undefined, true));
+  await h.becomes({ id: 'm1', role: 'family' });
+  expect(screen.getByTestId('find-search', { includeHiddenElements: true }).props.autoFocus).toBe(false);
+});
+
 test('W6-P16, P21: a notification tap held for a save still opens Today after Android recreated the activity', async () => {
   const h = await setup();
   await press(tab('More'));

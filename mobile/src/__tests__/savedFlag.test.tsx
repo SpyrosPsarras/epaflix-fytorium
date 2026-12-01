@@ -1,6 +1,6 @@
 import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { useSavedFlag } from '../shell/context';
+import { appTakesBack, useSavedFlag } from '../shell/context';
 
 function memoryStore() {
   const saved = new Map<string, boolean>();
@@ -56,4 +56,11 @@ test('a restored question waits for the start checks: it stays if its stop comes
   await gone.rerender(<Question store={stores.of('m1.owner')} id="m1.owner" shown={false} settled />);
   expect(open()).toBe('false');
   expect(stores.saved.size).toBe(0);
+});
+
+test('Back goes to the app for the stop question only while its stop shows, so a restored question waiting for it leaves Back to Android', () => {
+  expect(appTakesBack({ shell: false, stopShown: false, questionOpen: true })).toBe(false);
+  expect(appTakesBack({ shell: false, stopShown: true, questionOpen: true })).toBe(true);
+  expect(appTakesBack({ shell: false, stopShown: true, questionOpen: false })).toBe(false);
+  expect(appTakesBack({ shell: true, stopShown: false, questionOpen: false })).toBe(true);
 });
