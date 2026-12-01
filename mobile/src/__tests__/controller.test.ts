@@ -302,3 +302,17 @@ test('a reconnect during a running check runs its own check after it, and a conf
   expect(again.metaCalls.count).toBe(1);
   expect(again.session.get()).toMatchObject({ loggedIn: false, updateRequired: false });
 });
+
+test('a reconnect that finds no stop left to check keeps the recheck a stop raised meanwhile', async () => {
+  const h = harness();
+  let answer!: (reply: { status: number; body: string }) => void;
+  h.metas.push(new Promise((resolve) => { answer = resolve; }));
+  h.session.recheck();
+  await settle();
+  h.session.updateRequired(null);
+  h.session.reconnected();
+  answer({ status: 200, body: '{"minAppVersion":null}' });
+  await settle();
+  await settle();
+  expect(h.metaCalls.count).toBe(2);
+});

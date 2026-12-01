@@ -208,6 +208,10 @@ test('W6-P9: Back at Today keeps the task while a draft waits in another tab, an
   await press(tab('Today'));
   expect(back()).toBe(true);
   expect(h.moved()).toBe(1);
+  // Under the update stop, Back is the stop's even when Today registered its handler later.
+  await h.view.rerender(h.tree(undefined, undefined, true));
+  expect(back()).toBe(false);
+  expect(h.moved()).toBe(1);
   jest.restoreAllMocks();
 });
 

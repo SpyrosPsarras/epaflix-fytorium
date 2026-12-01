@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Text, TextInput } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dialog, PaperProvider, Portal } from 'react-native-paper';
@@ -77,6 +77,28 @@ test('a shell question raised under the stop waits hidden and does not take Back
   expect(exit).toHaveBeenCalledTimes(1);
   await view.rerender(shown(question, null));
   expect(screen.getByText('Discard changes?')).toBeTruthy();
+  add.mockRestore();
+  exit.mockRestore();
+});
+
+test('a handler the covered shell adds after the stop came still runs after the stop\'s', async () => {
+  const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+  const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    handlers.push(handler);
+    return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  const exit = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => undefined);
+  const inner = jest.fn(() => true);
+  function Rebuilt() {
+    useEffect(() => { const subscription = BackHandler.addEventListener('hardwareBackPress', inner); return () => subscription.remove(); }, []);
+    return <Text>Rebuilt</Text>;
+  }
+  const stop = <Text>Update Fytorium</Text>;
+  const view = await render(<PaperProvider><Stoppable stop={stop}><Text>Today</Text></Stoppable></PaperProvider>);
+  await view.rerender(<PaperProvider><Stoppable stop={stop}><Rebuilt /></Stoppable></PaperProvider>);
+  [...handlers].reverse().some((handler) => handler({} as never));
+  expect(inner).not.toHaveBeenCalled();
+  expect(exit).toHaveBeenCalledTimes(1);
   add.mockRestore();
   exit.mockRestore();
 });

@@ -10,6 +10,14 @@ export function decideStopQuestion(input: { restored: boolean; clear(): void }) 
   if (!input.restored) input.clear();
 }
 
+// A signed-in shell mount: the recreation flag, taken once, decides the navigation and the unbound question apart.
+export function startShell(input: { restored: boolean; member: string | null; saved: SavedNavigation; wipe(): void; clearQuestion(): void }) {
+  decideStopQuestion({ restored: input.restored, clear: input.clearQuestion });
+  const decision = decideRestore(input);
+  if (decision.wipe) input.wipe();
+  return decision.state;
+}
+
 export function decideRestore(input: { restored: boolean; member: string | null; saved: SavedNavigation }): { state?: NavigationState; wipe: boolean } {
   if (input.restored && input.member && input.saved?.member === input.member) return { state: input.saved.state as NavigationState, wipe: false };
   return { wipe: true };

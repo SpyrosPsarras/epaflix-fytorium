@@ -1,4 +1,4 @@
-import { decideRestore, decideStopQuestion } from '../shell/restore';
+import { decideRestore, decideStopQuestion, startShell } from '../shell/restore';
 
 const saved = { member: 'm1.owner', state: { index: 1 } };
 
@@ -25,5 +25,13 @@ test('the unbound stop question comes back on a recreation even when the navigat
     decideStopQuestion({ restored, clear: () => { clears += 1; } });
     expect(decideRestore({ restored, member: null, saved: null }).wipe).toBe(true);
     expect({ restored, clears }).toEqual({ restored, clears: restored ? 0 : 1 });
+  }
+});
+
+test('a signed-in shell with no member wipes the navigation on every start but keeps the stop question on a recreation', () => {
+  for (const restored of [true, false]) {
+    const done: string[] = [];
+    const state = startShell({ restored, member: null, saved: null, wipe: () => done.push('wipe'), clearQuestion: () => done.push('clear question') });
+    expect({ restored, state, done }).toEqual({ restored, state: undefined, done: restored ? ['wipe'] : ['clear question', 'wipe'] });
   }
 });

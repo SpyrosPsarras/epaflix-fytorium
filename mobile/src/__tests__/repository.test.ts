@@ -744,6 +744,18 @@ test('with no refresh running, a repeat online report reads only after a failed 
   expect(h.repository.get().serverUnavailable).toBe(false);
 });
 
+test('a repeat online report reads again after a plant-list read alone said Fytorium is not responding', async () => {
+  const h = setup();
+  await h.repository.refresh();
+  h.route('/api/plants', () => ({ status: 503 }));
+  await h.repository.refreshPlants();
+  expect(h.repository.get().serverUnavailable).toBe(true);
+  h.route('/api/plants', () => ({ body: PLANTS }));
+  await h.repository.refresh('ifFailed');
+  expect(h.seen.filter((key) => key === '/api/me')).toHaveLength(2);
+  expect(h.repository.get().serverUnavailable).toBe(false);
+});
+
 test('a plant-list read that works does not cancel the retry a failed full refresh needs', async () => {
   const h = setup();
   await h.repository.refresh();

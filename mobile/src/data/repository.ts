@@ -250,19 +250,20 @@ export function createRepository(deps: Deps) {
     // 'queue' asks for one more pass after a refresh already running, so the last answer is the newest. 'join'
     // waits for the running one (an iOS background wake whose probe just started one has no time for two).
     // 'ifFailed' (a repeat online report) reads again only if the last read, or the one running, said Fytorium
-    // isn't responding, as Kotlin's recheck queues a follow-up; a healthy refresh stays one read.
+    // isn't responding (a full refresh, or a list read on its own), as Kotlin's recheck queues a follow-up; a
+    // healthy refresh stays one read.
     refresh(mode: 'queue' | 'join' | 'ifFailed' = 'queue'): Promise<void> {
       if (running) {
         if (mode === 'queue') again = true;
         if (mode === 'ifFailed') retryIfFailed = true;
         return running;
       }
-      if (mode === 'ifFailed' && !lastFullFailed) return Promise.resolve();
+      if (mode === 'ifFailed' && !lastFullFailed && !state.serverUnavailable) return Promise.resolve();
       running = (async () => {
         do {
           again = false;
           await refreshOnce();
-          if (retryIfFailed && lastFullFailed) again = true;
+          if (retryIfFailed && (lastFullFailed || state.serverUnavailable)) again = true;
           retryIfFailed = false;
         } while (again);
       })().finally(() => { running = null; });

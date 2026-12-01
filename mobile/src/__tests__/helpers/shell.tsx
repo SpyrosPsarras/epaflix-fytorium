@@ -7,7 +7,7 @@ import { CareCache, type Member } from '../../data/cache';
 import { createRepository } from '../../data/repository';
 import type { PhotoCache } from '../../data/photos';
 import { Drafts } from '../../data/drafts';
-import { DepsProvider, type AppDeps } from '../../shell/context';
+import { CoveredContext, DepsProvider, type AppDeps } from '../../shell/context';
 import { ShellProvider, useShell } from '../../shell/guards';
 import { Shell, navigation } from '../../shell/Shell';
 import { nodeDb } from './nodeDb';
@@ -74,8 +74,8 @@ export async function setup(member: Member = owner) {
         subscribeOpenHome={subscribeOpenHome} />
     );
   }
-  const tree = (initialState?: NavigationState, extra?: ReactNode) => (
-    <PaperProvider>
+  const tree = (initialState?: NavigationState, extra?: ReactNode, covered = false) => (
+    <CoveredContext.Provider value={covered}><PaperProvider>
       <DepsProvider value={deps}>
         <ShellProvider>
           <Capture />
@@ -83,7 +83,7 @@ export async function setup(member: Member = owner) {
           <Host initialState={initialState} />
         </ShellProvider>
       </DepsProvider>
-    </PaperProvider>
+    </PaperProvider></CoveredContext.Provider>
   );
   const view = await render(tree());
   return {

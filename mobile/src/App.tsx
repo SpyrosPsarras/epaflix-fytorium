@@ -13,7 +13,7 @@ import { appVersion, care, clearStopQuestion, connection, drafts, stopQuestionSt
 import { refreshInBackground } from './refresh';
 import { isOnline } from './online';
 import { openHomeSubscriber } from './push/openHome';
-import { decideRestore, decideStopQuestion } from './shell/restore';
+import { decideStopQuestion, startShell } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
 import { DepsProvider, useSavedFlag } from './shell/context';
 import { pageKey } from './shell/routes';
@@ -25,13 +25,10 @@ import { UpdateStop } from './screens/UpdateStop';
 
 // Mounted once per logged-in screen: the N3 decision is made here, after the activity exists, never at bundle load.
 function ShellHost({ member, theme }: { member: Member | null; theme: Theme }) {
-  const [initialState] = useState(() => {
-    const restored = Native.consumeRestoredFromSavedState();
-    decideStopQuestion({ restored, clear: clearStopQuestion });
-    const decision = decideRestore({ restored, member: member ? memberKey(member) : null, saved: navigationStore.read() });
-    if (decision.wipe) { navigationStore.clear(); drafts.wipe(); }
-    return decision.state;
-  });
+  const [initialState] = useState(() => startShell({
+    restored: Native.consumeRestoredFromSavedState(), member: member ? memberKey(member) : null, saved: navigationStore.read(),
+    wipe: () => { navigationStore.clear(); drafts.wipe(); }, clearQuestion: clearStopQuestion,
+  }));
   return (
     <Shell member={member} theme={theme} initialState={initialState}
       onState={(navigationState) => { if (member && navigationState) navigationStore.write(memberKey(member), navigationState); }}
@@ -79,7 +76,8 @@ export default function App() {
   // Until the start's version and care checks have answered, a restored question waits for its stop to come back.
   const stopSettled = !state.busy && !careState.busy;
   const [stopConfirming, setStopConfirming] = useSavedFlag(questionStore, questionId, stopShown, stopSettled);
-  useEffect(() => { back.question = stopConfirming; pushBack(); }, [stopConfirming]);
+  // A restored question waiting for its stop is not on screen, so Back stays Android's until the stop shows.
+  useEffect(() => { back.question = stopShown && stopConfirming; pushBack(); }, [stopShown, stopConfirming]);
 
   useEffect(() => {
     session.start();

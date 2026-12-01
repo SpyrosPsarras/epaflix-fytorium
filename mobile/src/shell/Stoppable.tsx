@@ -10,15 +10,17 @@ export function Stoppable({ stop, onBack, children }: { stop: ReactNode | null; 
   const stopped = stop !== null;
   const onBackRef = useRef(onBack);
   useEffect(() => { onBackRef.current = onBack; });
+  useEffect(() => { if (stopped) Keyboard.dismiss(); }, [stopped]);
+  // Added again after every render, after the children's effects, so a handler the covered shell adds later (a
+  // navigator rebuilt for a new role) never runs before it.
   useEffect(() => {
     if (!stopped) return undefined;
-    Keyboard.dismiss();
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!onBackRef.current?.()) BackHandler.exitApp();
       return true;
     });
     return () => subscription.remove();
-  }, [stopped]);
+  });
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }} pointerEvents={stopped ? 'none' : 'auto'}
