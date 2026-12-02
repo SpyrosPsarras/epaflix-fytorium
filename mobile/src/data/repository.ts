@@ -246,6 +246,7 @@ export function createRepository(deps: Deps) {
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     restore: loadCached,
+    refreshing: () => running !== null,
     // One refresh at a time; a request during a refresh runs once more after it, so the last answer is the newest.
     // 'queue' asks for one more pass after a refresh already running, so the last answer is the newest. 'join'
     // waits for the running one (an iOS background wake whose probe just started one has no time for two).

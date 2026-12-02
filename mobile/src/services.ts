@@ -90,11 +90,11 @@ export const connection = createConnectivity({
 export const reportNetInfo = (state: NetInfoState) =>
   connection.report(isOnline(state, Platform.OS), Platform.OS === 'android' ? undefined : state.type);
 // Android: the network as the system has it now, for a background wake. NetInfo's fetch can return the state it
-// last delivered, an offline one in a process whose activity is gone. The network is recorded while the store still
-// says offline, so a reconnect found here is one reconnect, not also a switch.
+// last delivered, an offline one in a process whose activity is gone. The wake reads once itself, so the network is
+// only recorded; the report still runs a reconnect's steps, or a retry after a failed read.
 export function readNetworkNow() {
   const key = Native.defaultNetwork();
-  connection.defaultNetwork(key);
+  connection.recordNetwork(key);
   connection.report(key !== null);
 }
 if (Platform.OS === 'android') {

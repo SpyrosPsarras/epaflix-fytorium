@@ -58,6 +58,10 @@ export function createConnectivity(deps: {
       if (id !== previous) deps.onNetworkChanged?.();
       else deps.onStillOnline?.();
     },
+    // A background wake's own look at the network: recorded without counting as a switch or a repeat report.
+    recordNetwork(id: string | null) {
+      if (id !== null) defaultNetwork = id;
+    },
     async probe() {
       if (online) return;
       const seen = reports;

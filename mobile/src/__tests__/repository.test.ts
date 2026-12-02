@@ -2,6 +2,8 @@ import type { RawResponse } from '../../modules/fytorium-native';
 import { NetworkError } from '../api/client';
 import { CareCache, type Member } from '../data/cache';
 import { createRepository } from '../data/repository';
+import { createConnectivity } from '../connectivity';
+import { backgroundWake } from '../wake';
 import { PhotoCache, type Disk } from '../data/photos';
 import { Drafts } from '../data/drafts';
 import { nodeDb } from './helpers/nodeDb';
@@ -950,4 +952,35 @@ test('Check again on a refresh already running keeps the stop through that pass 
   expect(h.seen.filter((key) => key === '/api/me').length).toBe(3);
   expect(h.repository.get().updateRequired).toBe(false);
   expect(changes.indexOf(false)).toBeGreaterThan(0);
+});
+
+test('a background wake reads once: it joins a read its own network check started and queues after one that was running', async () => {
+  const reads = async (before: 'healthy' | 'failed' | 'offline' | 'running') => {
+    const h = setup();
+    const connection = createConnectivity({
+      request: async () => undefined, onBack: () => { void h.repository.refresh(); },
+      onNetworkChanged: () => { void h.repository.refresh(); }, onStillOnline: () => { void h.repository.refresh('ifFailed'); }, onLost: () => undefined,
+    });
+    connection.recordNetwork('100:1');
+    connection.report(true);
+    if (before === 'failed') h.route('/api/me', () => ({ status: 503 }));
+    if (before !== 'running') await h.repository.refresh();
+    h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+    if (before === 'offline') connection.report(false);
+    let release = () => undefined as void;
+    let earlier: Promise<void> = Promise.resolve();
+    if (before === 'running') {
+      h.route('/api/me', () => new Promise((resolve) => { release = () => resolve({ body: identity('m1', 'owner') }); }));
+      earlier = h.repository.refresh();
+      await new Promise((resolve) => setImmediate(resolve));
+      h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+    }
+    const seenBefore = h.seen.filter((key) => key === '/api/me').length;
+    const woken = backgroundWake({ care: h.repository, signedIn: () => true, readNetwork: () => { connection.recordNetwork('101:0'); connection.report(true); } });
+    release();
+    await Promise.all([earlier, woken]);
+    return h.seen.filter((key) => key === '/api/me').length - seenBefore;
+  };
+  expect({ healthy: await reads('healthy'), failed: await reads('failed'), offline: await reads('offline'), running: await reads('running') })
+    .toEqual({ healthy: 1, failed: 1, offline: 1, running: 1 });
 });

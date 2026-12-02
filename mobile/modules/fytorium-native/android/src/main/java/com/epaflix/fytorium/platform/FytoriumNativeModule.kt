@@ -79,9 +79,17 @@ class RequestOptions : Record {
 internal fun networkKey(network: String, hasTransport: (Int) -> Boolean) =
     "$network:" + (0..10).filter(hasTransport).joinToString(",")
 
-// A validated network's key, or null: what JS counts as online on Android.
+// The key of a network NetInfo 12 would call reachable, or null: internet, validated and not suspended, and a VPN
+// with bandwidth (NetworkCallbackConnectivityReceiver), so the wake and NetInfo agree on online.
+internal fun onlineKey(network: String, hasCapability: (Int) -> Boolean, hasTransport: (Int) -> Boolean, downstreamKbps: Int): String? {
+    val online = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED) &&
+        (!hasTransport(NetworkCapabilities.TRANSPORT_VPN) || downstreamKbps != 0)
+    return if (online) networkKey(network, hasTransport) else null
+}
+
 private fun validatedKey(network: Network, capabilities: NetworkCapabilities) =
-    if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) networkKey(network.toString(), capabilities::hasTransport) else null
+    onlineKey(network.toString(), capabilities::hasCapability, capabilities::hasTransport, capabilities.linkDownstreamBandwidthKbps)
 
 class FytoriumNativeModule : Module() {
     private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
