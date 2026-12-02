@@ -76,8 +76,12 @@ class RequestOptions : Record {
 }
 
 // The network and how it is carried, so the same network on another transport counts as a switch.
-private fun networkKey(network: Network, capabilities: NetworkCapabilities) =
-    "$network:" + (0..10).filter { capabilities.hasTransport(it) }.joinToString(",")
+internal fun networkKey(network: String, hasTransport: (Int) -> Boolean) =
+    "$network:" + (0..10).filter(hasTransport).joinToString(",")
+
+// A validated network's key, or null: what JS counts as online on Android.
+private fun validatedKey(network: Network, capabilities: NetworkCapabilities) =
+    if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) networkKey(network.toString(), capabilities::hasTransport) else null
 
 class FytoriumNativeModule : Module() {
     private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
@@ -86,9 +90,7 @@ class FytoriumNativeModule : Module() {
         // Kotlin's recheck: every capability change of a validated default network (it follows onAvailable). NetInfo
         // reports none when type and reachability stay the same: another Wi-Fi, a VPN moving to mobile data.
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                this@FytoriumNativeModule.sendEvent("defaultNetwork", mapOf("network" to networkKey(network, capabilities)))
-            }
+            validatedKey(network, capabilities)?.let { this@FytoriumNativeModule.sendEvent("defaultNetwork", mapOf("network" to it)) }
         }
     }
 
@@ -115,7 +117,7 @@ class FytoriumNativeModule : Module() {
         Function("firstRun") { FirstRun.run(context) }
         Function("defaultNetwork") {
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
-            connectivity.activeNetwork?.let { network -> connectivity.getNetworkCapabilities(network)?.let { networkKey(network, it) } }
+            connectivity.activeNetwork?.let { network -> connectivity.getNetworkCapabilities(network)?.let { validatedKey(network, it) } }
         }
         // N3: true once per activity creation from saved state; a later mount in the same process reads false.
         Function("consumeRestoredFromSavedState") { RestoreState.restored.also { RestoreState.restored = false } }

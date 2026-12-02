@@ -37,6 +37,15 @@ export const useCovered = () => useContext(CoveredContext);
 // not on screen.
 export const appTakesBack = (input: { shell: boolean; stopShown: boolean; questionOpen: boolean }) =>
   (input.stopShown ? input.questionOpen : input.shell);
+
+// What App tells Android: the shell's wish and the stop's state, sent together on each change.
+export function createBackFlag(send: (value: boolean) => void) {
+  const state = { shell: false, stopShown: false, questionOpen: false };
+  return {
+    shell(value: boolean) { state.shell = value; send(appTakesBack(state)); },
+    stop(shown: boolean, questionOpen: boolean) { state.stopShown = shown; state.questionOpen = questionOpen; send(appTakesBack(state)); },
+  };
+}
 export const useTabShown = () => useContext(TabShownContext);
 
 const DepsContext = createContext<AppDeps | null>(null);

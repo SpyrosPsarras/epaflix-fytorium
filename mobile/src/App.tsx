@@ -14,7 +14,7 @@ import { refreshInBackground } from './refresh';
 import { openHomeSubscriber } from './push/openHome';
 import { decideStopQuestion, startShell } from './shell/restore';
 import { memberKey, type Member } from './data/cache';
-import { appTakesBack, DepsProvider, useSavedFlag } from './shell/context';
+import { createBackFlag, DepsProvider, useSavedFlag } from './shell/context';
 import { pageKey } from './shell/routes';
 import { ShellProvider } from './shell/guards';
 import { Shell } from './shell/Shell';
@@ -45,9 +45,8 @@ function useOnline(): boolean {
 
 const clock = () => new Date().toTimeString().slice(0, 8);
 // Back goes to the app when the shell wants it or the stop's Log out question is open (W6-P11).
-const back = { shell: false, stopShown: false, questionOpen: false };
-const pushBack = () => Native.setBackHandled(appTakesBack(back));
-const setBackHandled = (value: boolean) => { back.shell = value; pushBack(); };
+const back = createBackFlag((value) => Native.setBackHandled(value));
+const setBackHandled = back.shell;
 // The stop held only by the data side says why: the version is fine, but the data has not loaded since.
 const dataStopMessage = (care: { offline: boolean; serverUnavailable: boolean }) =>
   care.offline ? 'Checking needs a connection.' : care.serverUnavailable ? "Fytorium isn't responding. Try again." : null;
@@ -75,7 +74,7 @@ export default function App() {
   // Until the start's version and care checks have answered, a restored question waits for its stop to come back.
   const stopSettled = !state.busy && !careState.busy;
   const [stopConfirming, setStopConfirming] = useSavedFlag(questionStore, questionId, stopShown, stopSettled);
-  useEffect(() => { back.stopShown = stopShown; back.questionOpen = stopConfirming; pushBack(); }, [stopShown, stopConfirming]);
+  useEffect(() => back.stop(stopShown, stopConfirming), [stopShown, stopConfirming]);
 
   useEffect(() => {
     session.start();

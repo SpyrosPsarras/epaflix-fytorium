@@ -89,6 +89,14 @@ export const connection = createConnectivity({
 });// One NetInfo state into the store: on Android the default-network events, not NetInfo's type, tell a switch.
 export const reportNetInfo = (state: NetInfoState) =>
   connection.report(isOnline(state, Platform.OS), Platform.OS === 'android' ? undefined : state.type);
+// Android: the network as the system has it now, for a background wake. NetInfo's fetch can return the state it
+// last delivered, an offline one in a process whose activity is gone. The network is recorded while the store still
+// says offline, so a reconnect found here is one reconnect, not also a switch.
+export function readNetworkNow() {
+  const key = Native.defaultNetwork();
+  connection.defaultNetwork(key);
+  connection.report(key !== null);
+}
 if (Platform.OS === 'android') {
   connection.defaultNetwork(Native.defaultNetwork());
   Native.addListener('defaultNetwork', ({ network }) => connection.defaultNetwork(network));

@@ -35,7 +35,8 @@ type NativeModule = {
   cancelRefresh(): void;
   request(options: RequestOptions): Promise<RawResponse>;
   addListener(event: 'liveRefresh' | 'openHome' | 'redirect', listener: () => void): EventSubscription;
-  // Android only: the validated default network with its transports, and an event on each of its capability changes.
+  // Android only: the default network with its transports when it is validated (else null), and an event on each
+  // capability change of a validated one.
   defaultNetwork(): string | null;
   addListener(event: 'defaultNetwork', listener: (event: { network: string }) => void): EventSubscription;
 };

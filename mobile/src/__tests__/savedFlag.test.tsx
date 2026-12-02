@@ -1,6 +1,6 @@
 import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { appTakesBack, useSavedFlag } from '../shell/context';
+import { appTakesBack, createBackFlag, useSavedFlag } from '../shell/context';
 
 function memoryStore() {
   const saved = new Map<string, boolean>();
@@ -65,4 +65,15 @@ test('Back goes to the app for the stop question only while its stop shows, so a
   expect(appTakesBack({ shell: true, stopShown: false, questionOpen: false })).toBe(true);
   expect(appTakesBack({ shell: true, stopShown: true, questionOpen: false })).toBe(false);
   expect(appTakesBack({ shell: true, stopShown: true, questionOpen: true })).toBe(true);
+});
+
+test('what Android hears with Find open: the shell takes Back, the stop gives it back, its question takes it while open', () => {
+  const sent: boolean[] = [];
+  const back = createBackFlag((value) => sent.push(value));
+  back.shell(true);
+  back.stop(true, false);
+  back.stop(true, true);
+  back.stop(true, false);
+  back.stop(false, false);
+  expect(sent).toEqual([true, false, true, false, true]);
 });
