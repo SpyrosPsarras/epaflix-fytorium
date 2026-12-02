@@ -954,33 +954,60 @@ test('Check again on a refresh already running keeps the stop through that pass 
   expect(changes.indexOf(false)).toBeGreaterThan(0);
 });
 
-test('a background wake reads once: it joins a read its own network check started and queues after one that was running', async () => {
-  const reads = async (before: 'healthy' | 'failed' | 'offline' | 'running') => {
-    const h = setup();
-    const connection = createConnectivity({
-      request: async () => undefined, onBack: () => { void h.repository.refresh(); },
-      onNetworkChanged: () => { void h.repository.refresh(); }, onStillOnline: () => { void h.repository.refresh('ifFailed'); }, onLost: () => undefined,
-    });
-    connection.recordNetwork('100:1');
-    connection.report(true);
-    if (before === 'failed') h.route('/api/me', () => ({ status: 503 }));
-    if (before !== 'running') await h.repository.refresh();
-    h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
-    if (before === 'offline') connection.report(false);
+// The production wiring of services.ts, with the repository reading the connectivity store's online value.
+function woken(start: 'online' | 'offline') {
+  const h = setup();
+  let repository!: ReturnType<typeof createRepository>;
+  let probe: () => Promise<unknown> = async () => undefined;
+  const connection = createConnectivity({
+    request: () => probe(), onBack: () => { void repository.refresh(); },
+    onNetworkChanged: () => { void repository.refresh(); }, onStillOnline: () => { void repository.refresh('ifFailed'); }, onLost: () => undefined,
+  });
+  repository = createRepository({ api: h.api as never, cache: new CareCache(nodeDb()), online: () => connection.online(), onMemberChanged: () => undefined, now: () => 1_000 });
+  connection.systemNetwork('100:1');
+  if (start === 'offline') connection.report(false);
+  const meReads = () => h.seen.filter((key) => key === '/api/me').length;
+  return { ...h, repository, connection, meReads, setProbe: (next: () => Promise<unknown>) => { probe = next; } };
+}
+
+test('an Android wake reads once through the system network: healthy, after a failed read, after a reconnect, behind a running read', async () => {
+  const reads = async (before: 'healthy' | 'failed' | 'offline' | 'unreachable' | 'running') => {
+    const w = woken(before === 'offline' || before === 'unreachable' ? 'offline' : 'online');
+    if (before === 'failed') { w.route('/api/me', () => ({ status: 503 })); await w.repository.refresh(); w.route('/api/me', () => ({ body: identity('m1', 'owner') })); }
+    if (before === 'healthy') await w.repository.refresh();
     let release = () => undefined as void;
     let earlier: Promise<void> = Promise.resolve();
     if (before === 'running') {
-      h.route('/api/me', () => new Promise((resolve) => { release = () => resolve({ body: identity('m1', 'owner') }); }));
-      earlier = h.repository.refresh();
+      w.route('/api/me', () => new Promise((resolve) => { release = () => resolve({ body: identity('m1', 'owner') }); }));
+      earlier = w.repository.refresh();
       await new Promise((resolve) => setImmediate(resolve));
-      h.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+      w.route('/api/me', () => ({ body: identity('m1', 'owner') }));
     }
-    const seenBefore = h.seen.filter((key) => key === '/api/me').length;
-    const woken = backgroundWake({ care: h.repository, signedIn: () => true, readNetwork: () => { connection.recordNetwork('101:0'); connection.report(true); } });
+    const seen = w.meReads();
+    const wake = backgroundWake({ care: w.repository, signedIn: () => true, readNetwork: () => w.connection.systemNetwork(before === 'unreachable' ? null : '101:0') });
     release();
-    await Promise.all([earlier, woken]);
-    return h.seen.filter((key) => key === '/api/me').length - seenBefore;
+    await Promise.all([earlier, wake]);
+    return w.meReads() - seen;
   };
-  expect({ healthy: await reads('healthy'), failed: await reads('failed'), offline: await reads('offline'), running: await reads('running') })
-    .toEqual({ healthy: 1, failed: 1, offline: 1, running: 1 });
+  expect({ healthy: await reads('healthy'), failed: await reads('failed'), offline: await reads('offline'), unreachable: await reads('unreachable'), running: await reads('running') })
+    .toEqual({ healthy: 1, failed: 1, offline: 1, unreachable: 0, running: 1 });
+});
+
+test('an iOS wake whose probe answers after the read it found running has ended reads once, through the reconnect', async () => {
+  const w = woken('offline');
+  let releaseRead!: () => void;
+  w.route('/api/me', () => new Promise((resolve) => { releaseRead = () => resolve({ body: identity('m1', 'owner') }); }));
+  w.connection.report(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  w.connection.report(false);
+  let answer!: () => void;
+  w.setProbe(() => new Promise<void>((resolve) => { answer = resolve; }));
+  const seen = w.meReads();
+  const wake = backgroundWake({ care: w.repository, signedIn: () => true, readNetwork: () => w.connection.probe() });
+  w.route('/api/me', () => ({ body: identity('m1', 'owner') }));
+  releaseRead();
+  while (w.repository.refreshing()) await new Promise((resolve) => setImmediate(resolve));
+  answer();
+  await wake;
+  expect(w.meReads() - seen).toBe(1);
 });

@@ -58,9 +58,12 @@ export function createConnectivity(deps: {
       if (id !== previous) deps.onNetworkChanged?.();
       else deps.onStillOnline?.();
     },
-    // A background wake's own look at the network: recorded without counting as a switch or a repeat report.
-    recordNetwork(id: string | null) {
+    // Android: a background wake's own look at the system's network (a key when reachable, else null). It is
+    // recorded without counting as a switch or a repeat report, since the wake reads once itself; the report still
+    // runs a reconnect's steps, or a retry after a failed read.
+    systemNetwork(id: string | null) {
       if (id !== null) defaultNetwork = id;
+      report(id !== null);
     },
     async probe() {
       if (online) return;

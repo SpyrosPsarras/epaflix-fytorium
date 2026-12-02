@@ -79,10 +79,15 @@ class RequestOptions : Record {
 internal fun networkKey(network: String, hasTransport: (Int) -> Boolean) =
     "$network:" + (0..10).filter(hasTransport).joinToString(",")
 
-// The key of a network NetInfo 12 would call reachable, or null: internet, validated and not suspended, and a VPN
-// with bandwidth (NetworkCallbackConnectivityReceiver), so the wake and NetInfo agree on online.
+// The key of a network NetInfo 12 would call connected and reachable, or null: a transport it knows, internet,
+// validated and not suspended, and a VPN with bandwidth (NetworkCallbackConnectivityReceiver), so the wake and
+// NetInfo agree on online.
 internal fun onlineKey(network: String, hasCapability: (Int) -> Boolean, hasTransport: (Int) -> Boolean, downstreamKbps: Int): String? {
-    val online = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+    val known = listOf(
+        NetworkCapabilities.TRANSPORT_BLUETOOTH, NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.TRANSPORT_ETHERNET,
+        NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_VPN,
+    ).any(hasTransport)
+    val online = known && hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
         hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED) &&
         (!hasTransport(NetworkCapabilities.TRANSPORT_VPN) || downstreamKbps != 0)
     return if (online) networkKey(network, hasTransport) else null

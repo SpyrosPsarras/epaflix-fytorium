@@ -95,6 +95,7 @@ export function createRepository(deps: Deps) {
   let state = empty(!deps.online());
   let generation = 0;
   let running: Promise<void> | null = null;
+  let passes = 0;
   let retryIfFailed = false;
   // Whether the last full refresh failed, apart from the status line, which a plant-list-only read can clear.
   let lastFullFailed = false;
@@ -176,6 +177,7 @@ export function createRepository(deps: Deps) {
   }
 
   async function refreshOnce() {
+    passes += 1;
     loadCached();
     let epoch = generation;
     const stopsAtStart = stops;
@@ -247,6 +249,8 @@ export function createRepository(deps: Deps) {
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     restore: loadCached,
     refreshing: () => running !== null,
+    // Counts full read passes started, so a wake can tell a pass that began after it from one that was running.
+    passes: () => passes,
     // One refresh at a time; a request during a refresh runs once more after it, so the last answer is the newest.
     // 'queue' asks for one more pass after a refresh already running, so the last answer is the newest. 'join'
     // waits for the running one (an iOS background wake whose probe just started one has no time for two).
