@@ -281,7 +281,7 @@ There is no App Store version. Open the site in Safari, tap Share, then Add to H
 
 - Notifications need iOS 16.4 or later and work only when Fytorium is opened from the icon, not in a Safari tab. Home and My notifications explain this in a tab. The Home hint can be dismissed for that browser.
 - Fytorium needs a connection. It has no offline mode.
-- Sessions last seven days, so the app asks for login again after that. Notifications keep arriving on an enabled device.
+- When the web session expires, the app asks for login again. Notifications keep arriving on an enabled device.
 
 WebKit tests do not replace a real iPhone. Check these on one before a release that touches install, login, photos or notifications:
 
