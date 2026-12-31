@@ -12,7 +12,8 @@ const marker = 'HOUSEHOLD-A-ONLY';
 const dates = ['2030-05-30', '2030-05-31', '2030-06-01', '2030-06-02', '2030-06-03', '2030-06-04', '2030-06-05', '2030-06-06', '2030-06-07'];
 const daily = { time: dates, temperature_2m_min: dates.map(() => 0), temperature_2m_max: dates.map(() => 20), precipitation_sum: dates.map(() => 6), daylight_duration: dates.map(() => 43200) };
 const fake = createFakePlanta();
-const harness = createApiHarness({ testClock: true, photos: true, appEnv: { ...fake.env, NEW_HOUSEHOLDS: 'true' }, weather: url =>
+fake.env.NEW_HOUSEHOLDS = 'true';
+const harness = createApiHarness({ testClock: true, photos: true, appEnv: fake.env, weather: url =>
   url.pathname === '/v1/forecast' ? { status: 200, body: { daily } } : url.pathname === '/v1/search' ? { status: 200, body: {} } : { status: 503, body: {} } });
 type Session = Awaited<ReturnType<typeof harness.login>>;
 const conditions = { location: 'outdoor', light: 'part_sun', humidity: 'normal', grow_light: false, draft: false };
