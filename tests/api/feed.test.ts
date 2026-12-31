@@ -277,7 +277,6 @@ test('feed and preferences require a session, refuse foreign origins and never e
     for (const session of ['', 'fytorium_session=invalid']) expect((await member.request(path, method, body, session)).status).toBe(401);
     expect((await fetch(harness.base + path, { method, headers: { cookie: member.cookie, origin: 'https://untrusted.example', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })).status).toBe(403);
   }
-  await fixtureDb.query('DROP INDEX households_singleton');
   const foreign = (await fixtureDb.query("INSERT INTO households (name) VALUES ('Test foreign feed household') RETURNING id")).rows[0].id;
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-feed-foreign', 'owner' FROM members LIMIT 1", [foreign]);
   const other = await harness.login('synthetic-feed-foreign');

@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import type pg from 'pg';
 import type { Identity } from './auth';
+import { config } from './config';
 import { requestLanguage } from '$lib/names';
 import { db, withTransaction } from './db';
 import { now } from './clock';
@@ -187,16 +188,16 @@ export async function bearerIdentity(request: Request): Promise<Identity | null>
     // Access first-use and refresh rotation must share the device lock.
     await client.query('SELECT id FROM app_devices WHERE id = $1 FOR UPDATE', [pending.device_id]);
     const time = now();
-    const row = (await client.query(`SELECT d.id AS device_id, d.last_used_at, t.refresh_hash, m.id AS member_id, m.role, h.id AS household_id, h.name
+    const row = (await client.query(`SELECT d.id AS device_id, d.last_used_at, t.refresh_hash, m.id AS member_id, m.role, h.id AS household_id, h.name, COALESCE(h.timezone, $3) AS timezone, h.is_server
       FROM app_access_tokens t JOIN app_devices d ON d.id = t.device_id
       JOIN members m ON m.id = d.member_id JOIN households h ON h.id = m.household_id
       WHERE t.token_hash = $1 AND t.expires_at > $2 AND d.revoked_at IS NULL AND m.removed_at IS NULL`,
-      [tokenHash, time])).rows[0];
+      [tokenHash, time, config().householdTimezone])).rows[0];
     if (!row || lastUse(row.device_id, row.last_used_at).getTime() <= time.getTime() - IDLE_MS) return null;
     await client.query('UPDATE app_refresh_tokens SET first_used_at = $2 WHERE token_hash = $1 AND first_used_at IS NULL',
       [row.refresh_hash, time]);
     await recordUse(client, row.device_id, row.last_used_at, time);
     bearerDevices.set(request, row.device_id);
-    return { language: requestLanguage(request.headers.get('accept-language')), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name } };
+    return { language: requestLanguage(request.headers.get('accept-language')), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name, timezone: row.timezone, isServer: row.is_server } };
   });
 }

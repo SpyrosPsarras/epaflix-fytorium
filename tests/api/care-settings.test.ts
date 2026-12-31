@@ -88,7 +88,6 @@ test('settings reads and writes require a session', async () => {
 test('plant settings cannot cross households', async () => {
   fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   // Membership has no invitation API until #16; plants and settings still use HTTP.
-  await fixtureDb.query('DROP INDEX households_singleton');
   const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test other care household') RETURNING id");
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-settings-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   const other = await harness.login('synthetic-settings-other');

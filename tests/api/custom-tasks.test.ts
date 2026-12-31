@@ -201,7 +201,6 @@ test('all custom endpoints refuse unauthenticated, wrong-origin and cross-househ
     if (method !== 'GET') expect((await fetch(harness.base + path, { method, headers: { cookie, origin: 'https://untrusted.example', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })).status).toBe(403);
   }
   fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
-  await fixtureDb.query('DROP INDEX households_singleton');
   const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test other custom household') RETURNING id");
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-custom-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   const other = await harness.login('synthetic-custom-other');

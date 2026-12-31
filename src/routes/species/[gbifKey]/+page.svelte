@@ -39,7 +39,7 @@
     <ul>
       {#each data.species.names.filter(item => item.language === code) as item (item.id)}
         <li><span>{item.name}</span> · Source: {item.source}
-          {#if data.canEdit && item.source === 'owner'}
+          {#if data.canEditNames && item.source === 'owner'}
             <button disabled={busy} aria-label={'Remove ' + item.name} onclick={() => change('/' + item.id, 'DELETE')}>Remove</button>
           {/if}
         </li>
@@ -49,17 +49,19 @@
 {/each}
 {#if data.canEdit}
   <section>
-    <h2>Add an owner name</h2>
-    <form onsubmit={(event) => { event.preventDefault(); void change('', 'POST', { name, language }); }}>
-      <label for="owner-name">Owner name</label>
-      <input id="owner-name" bind:value={name} required maxlength="200" />
-      <label for="name-language">Language</label>
-      <select id="name-language" bind:value={language}>
-        {#each Object.entries(nameLanguages) as [code, label]}<option value={code}>{label}</option>{/each}
-      </select>
-      <button disabled={busy}>Add name</button>
-    </form>
-    <p>Owner names survive external-name refreshes.</p>
+    {#if data.canEditNames}
+      <h2>Add an owner name</h2>
+      <form onsubmit={(event) => { event.preventDefault(); void change('', 'POST', { name, language }); }}>
+        <label for="owner-name">Owner name</label>
+        <input id="owner-name" bind:value={name} required maxlength="200" />
+        <label for="name-language">Language</label>
+        <select id="name-language" bind:value={language}>
+          {#each Object.entries(nameLanguages) as [code, label]}<option value={code}>{label}</option>{/each}
+        </select>
+        <button disabled={busy}>Add name</button>
+      </form>
+      <p>Owner names survive external-name refreshes.</p>
+    {/if}
     <button disabled={busy} onclick={() => change('/refresh', 'POST')}>Refresh names</button>
   </section>
 {/if}

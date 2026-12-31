@@ -76,6 +76,24 @@ export async function changeRole(identity: Identity, memberId: string, input: Re
     for (const id of ids) await client.query('INSERT INTO plant_shares (member_id, household_id, plant_id) VALUES ($1,$2,$3)', [memberId, identity.household.id, id]);
   });
 }
+// Locks the household, so nothing can be added to it before the caller's transaction deletes it.
+export async function releaseEmptyHousehold(client: pg.PoolClient, memberId: string, household: string): Promise<boolean> {
+  await client.query('SELECT id FROM households WHERE id = $1 FOR UPDATE', [household]);
+  // A second statement also sees rows committed while the first one waited for the lock.
+  const result = await client.query(`SELECT h.id FROM households h WHERE h.id = $1 AND NOT h.is_server
+    AND NOT EXISTS (SELECT 1 FROM members WHERE household_id = h.id AND id <> $2)
+    AND NOT EXISTS (SELECT 1 FROM plants WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM sites WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM custom_tasks WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM import_staging WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM care_actions WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM care_events WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM photo_updates WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM care_overrides WHERE household_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM household_invites WHERE household_id = h.id
+      AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > $3)`, [household, memberId, now()]);
+  return result.rowCount === 1;
+}
 export async function removeMember(identity: Identity, memberId: string) {
   requirePermission(identity, 'owner');
   if (!isUuid(memberId)) error(404, 'Member not found');

@@ -5,22 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  notifications:
+  combined:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: main, ref: e0edd63 }
-          - { name: prs, ref: 2a44b9cf0fc67226acc62ed3f619c2b0d477b251 }
-    name: notifications x8 on ${{ matrix.name }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - run: git checkout ${{ matrix.ref }}
-      - run: ./scripts/container install --frozen-lockfile
-      - run: ./scripts/stack up
-      - run: ./scripts/stack test notifications.spec.ts --repeat-each=8
+      - run: ./scripts/gate server tests/api/session-expiry.test.ts tests/api/new-households.test.ts tests/api/household-timezone.test.ts tests/api/household-isolation.test.ts tests/api/login.test.ts
+      - run: ./scripts/gate browser
+        if: always()
