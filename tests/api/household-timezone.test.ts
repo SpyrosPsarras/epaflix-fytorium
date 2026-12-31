@@ -43,7 +43,6 @@ beforeAll(async () => {
   await clock('2030-01-15T12:00:00Z');
   const owner = await harness.login();
   db = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
-  await db.query('DROP INDEX IF EXISTS households_singleton');
   const other = await db.query("INSERT INTO households (name, timezone) VALUES ('Synthetic Athens household', 'Europe/Athens') RETURNING id");
   await db.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-athens', 'owner' FROM members LIMIT 1", [other.rows[0].id]);
   a = await setUp(owner);
