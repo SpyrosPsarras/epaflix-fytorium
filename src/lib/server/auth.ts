@@ -10,7 +10,9 @@ import { appLoginParameters, appRedirect, AppLoginFailure, bearerIdentity, issue
 
 export const SESSION_COOKIE = 'fytorium_session';
 const LOGIN_COOKIE = 'fytorium_login';
-const SESSION_SECONDS = 7 * 24 * 60 * 60;
+// Idle time, as for app devices. Use extends it at most once a day.
+const SESSION_SECONDS = 90 * 24 * 60 * 60;
+const SESSION_RENEW_MS = 24 * 60 * 60 * 1000;
 
 export type Identity = {
   language: 'en' | 'nb' | 'el';
@@ -143,13 +145,19 @@ export async function identity(cookies: Cookies, request?: Request): Promise<Ide
   if (request?.headers.has('authorization')) return bearerIdentity(request);
   const token = cookies.get(SESSION_COOKIE);
   if (!token) return null;
-  const result = await db().query<{ member_id: string; role: Identity['member']['role']; household_id: string; name: string }>(
-    `SELECT m.id AS member_id, m.role, h.id AS household_id, h.name
+  const time = now();
+  const result = await db().query<{ member_id: string; role: Identity['member']['role']; household_id: string; name: string; expires_at: Date }>(
+    `SELECT m.id AS member_id, m.role, h.id AS household_id, h.name, s.expires_at
      FROM sessions s JOIN members m ON m.id = s.member_id JOIN households h ON h.id = m.household_id
-     WHERE s.token_hash = $1 AND s.expires_at > $2 AND m.removed_at IS NULL`, [hash(token), now()],
+     WHERE s.token_hash = $1 AND s.expires_at > $2 AND m.removed_at IS NULL`, [hash(token), time],
   );
   const row = result.rows[0];
   if (!row) { cookies.delete(SESSION_COOKIE, cookieOptions(0)); return null; }
+  const expires = new Date(time.getTime() + SESSION_SECONDS * 1000);
+  if (expires.getTime() - row.expires_at.getTime() >= SESSION_RENEW_MS) {
+    const renewed = await db().query('UPDATE sessions SET expires_at = $2 WHERE token_hash = $1 AND expires_at = $3', [hash(token), expires, row.expires_at]);
+    if (renewed.rowCount) cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_SECONDS));
+  }
   return { language: requestLanguage(request?.headers.get('accept-language') ?? null), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name } };
 }
 
