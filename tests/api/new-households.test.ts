@@ -6,7 +6,7 @@ import { fixturePlant } from '../plant-fixture';
 
 type Harness = ReturnType<typeof createApiHarness>;
 type Login = Awaited<ReturnType<Harness['login']>>;
-const room = { name: 'Synthetic room', location: 'indoor', light: 'part_sun', humidity: 'normal', grow_light: false, draft: false };
+const room = { location: 'indoor', light: 'part_sun', humidity: 'normal', grow_light: false, draft: false };
 const [up, down] = readFileSync('migrations/20261231110000_several_households.sql', 'utf8').split('-- migrate:down');
 const location = (login: Login) => login.callback.headers.get('location');
 async function me(login: Login) { return (await login.request('/api/me')).json(); }
@@ -17,7 +17,7 @@ async function invite(owner: Login, role = 'family', plant_ids: string[] = []): 
   return { id, token: link.split('/').at(-1) };
 }
 async function addPlant(owner: Login, nickname: string) {
-  const site = await (await owner.request('/api/sites', 'POST', room)).json();
+  const site = await (await owner.request('/api/sites', 'POST', { ...room, name: nickname + ' room' })).json();
   const search = await (await owner.request('/api/species/search?q=Testoria%20lucida')).json();
   const response = await owner.request('/api/plants', 'POST', { ...fixturePlant, nickname, site_id: site.id, search_id: search.search_id, gbif_key: 910001 });
   expect(response.status).toBe(201);
@@ -191,6 +191,42 @@ describe('NEW_HOUSEHOLDS on', () => {
     const other = await harness.login('synthetic-other-owner');
     expect(location(await harness.login('synthetic-removed', {}, (await invite(other)).token))).toBe('/auth/not-member');
     expect(await db.households()).toEqual(before);
+  });
+
+  test('only the server\'s household edits shared species names', async () => {
+    const path = '/api/species/910001/names';
+    const names = () => db.rows('SELECT * FROM species_names ORDER BY id');
+    await addPlant(server, 'Synthetic named fern');
+    const other = await harness.login('synthetic-other-owner');
+    await addPlant(other, 'Synthetic other fern');
+    const otherFamily = await harness.login('synthetic-other-family', {}, (await invite(other)).token);
+    const family = await harness.login('synthetic-server-family', {}, (await invite(server)).token);
+    const added = await server.request(path, 'POST', { name: 'Synthetic ownerleaf', language: 'en' });
+    expect(added.status).toBe(201);
+    const { id } = await added.json();
+    // Wait for the background sources, so only the refused calls could change the names below.
+    await expect.poll(async () => (await (await server.request('/api/species/910001')).json()).name_fetch_needed, { timeout: 20000 }).toBe(false);
+    const before = await names();
+    for (const login of [other, otherFamily]) {
+      for (const response of [await login.request(path, 'POST', { name: 'Synthetic foreignleaf', language: 'en' }), await login.request(path + '/' + id, 'DELETE')]) {
+        expect(response.status).toBe(403);
+        expect((await response.json()).message).toBe("Species names are shared by the whole server. Only the server's household can change them.");
+      }
+    }
+    expect(await names()).toEqual(before);
+    const page = await (await other.request('/species/910001')).text();
+    expect(page).toContain('Synthetic ownerleaf');
+    expect(page).toContain('Refresh names');
+    expect(page).not.toContain('Add name');
+    expect(page).not.toContain('Remove');
+    const ownPage = await (await family.request('/species/910001')).text();
+    expect(ownPage).toContain('Add name');
+    expect(ownPage).toContain('Remove Synthetic ownerleaf');
+    expect((await family.request(path + '/' + id, 'DELETE')).status).toBe(204);
+    const again = await family.request(path, 'POST', { name: 'Synthetic familyleaf', language: 'en' });
+    expect(again.status).toBe(201);
+    expect((await server.request(path + '/' + (await again.json()).id, 'DELETE')).status).toBe(204);
+    expect((await other.request(path + '/refresh', 'POST')).status).toBe(202);
   });
 
   test('only known tables lose rows when a household is deleted', async () => {

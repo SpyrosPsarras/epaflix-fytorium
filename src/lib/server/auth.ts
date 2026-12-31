@@ -15,7 +15,7 @@ const SESSION_SECONDS = 7 * 24 * 60 * 60;
 export type Identity = {
   language: 'en' | 'nb' | 'el';
   member: { id: string; role: 'owner' | 'family' | 'sitter' };
-  household: { id: string; name: string };
+  household: { id: string; name: string; isServer: boolean };
 };
 
 let oidcConfig: Promise<oidc.Configuration> | undefined;
@@ -153,14 +153,14 @@ export async function identity(cookies: Cookies, request?: Request): Promise<Ide
   if (request?.headers.has('authorization')) return bearerIdentity(request);
   const token = cookies.get(SESSION_COOKIE);
   if (!token) return null;
-  const result = await db().query<{ member_id: string; role: Identity['member']['role']; household_id: string; name: string }>(
-    `SELECT m.id AS member_id, m.role, h.id AS household_id, h.name
+  const result = await db().query<{ member_id: string; role: Identity['member']['role']; household_id: string; name: string; is_server: boolean }>(
+    `SELECT m.id AS member_id, m.role, h.id AS household_id, h.name, h.is_server
      FROM sessions s JOIN members m ON m.id = s.member_id JOIN households h ON h.id = m.household_id
      WHERE s.token_hash = $1 AND s.expires_at > $2 AND m.removed_at IS NULL`, [hash(token), now()],
   );
   const row = result.rows[0];
   if (!row) { cookies.delete(SESSION_COOKIE, cookieOptions(0)); return null; }
-  return { language: requestLanguage(request?.headers.get('accept-language') ?? null), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name } };
+  return { language: requestLanguage(request?.headers.get('accept-language') ?? null), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name, isServer: row.is_server } };
 }
 
 export async function logout(cookies: Cookies) {

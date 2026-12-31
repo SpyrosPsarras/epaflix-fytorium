@@ -9,15 +9,16 @@ import type { FeedCard } from '$lib/feed';
 type SitterFeed = { cards: Extract<FeedCard, { kind: 'late_tasks' }>[] };
 type SitterHome = { identity: Identity; plantCount: number; tasks: TaskList; feed: SitterFeed };
 
-type Action = 'owner' | 'edit' | 'self' | 'tasks' | 'plant' | 'undo';
+type Action = 'owner' | 'edit' | 'names' | 'self' | 'tasks' | 'plant' | 'undo';
 export type SitterProjection = 'count' | 'meta' | 'home' | 'feed' | 'self' | 'taskList' | 'plantList' | 'plantHeader' | 'schedule' | 'task' | 'batch' | 'batchUndo';
 // Every permission that admits sitters must name its response projection.
-type Permission = 'owner' | 'edit' | { action: Exclude<Action, 'owner' | 'edit'>; projection: SitterProjection };
+type Permission = 'owner' | 'edit' | 'names' | { action: Exclude<Action, 'owner' | 'edit' | 'names'>; projection: SitterProjection };
 type RoutePolicy = Permission | { read: Permission; write: Permission };
 export function requirePermission(identity: Identity | null, action: Action): Identity {
   if (!identity) error(401, 'Login required');
   if (action === 'owner' && identity.member.role !== 'owner') error(403, 'Only the owner can do this');
-  if (action === 'edit' && identity.member.role === 'sitter') error(403, 'An owner or family member is required');
+  if ((action === 'edit' || action === 'names') && identity.member.role === 'sitter') error(403, 'An owner or family member is required');
+  if (action === 'names' && !identity.household.isServer) error(403, "Species names are shared by the whole server. Only the server's household can change them.");
   return identity;
 }
 
@@ -87,8 +88,8 @@ const policies: Record<string, RoutePolicy> = {
   '/api/species/[gbifKey]': 'edit', '/api/species/[gbifKey]/care': 'edit',
   '/api/species/[gbifKey]/photo': 'edit', '/api/species/[gbifKey]/photo/credit': 'edit',
   '/api/species/[gbifKey]/care/overrides/[field]': 'edit', '/api/species/[gbifKey]/care/refresh': 'edit',
-  '/api/species/[gbifKey]/care/retry-match': 'edit', '/api/species/[gbifKey]/names': 'edit',
-  '/api/species/[gbifKey]/names/[id]': 'edit', '/api/species/[gbifKey]/names/refresh': 'edit',
+  '/api/species/[gbifKey]/care/retry-match': 'edit', '/api/species/[gbifKey]/names': 'names',
+  '/api/species/[gbifKey]/names/[id]': 'names', '/api/species/[gbifKey]/names/refresh': 'edit',
   '/api/species/[gbifKey]/outdoor-months': 'edit', '/api/tasks/settings': 'edit',
   '/api/plants/[id]/weather': 'edit',
   '/api/weather': 'edit', '/api/weather/rain/water': 'edit',

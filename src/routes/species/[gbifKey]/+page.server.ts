@@ -10,5 +10,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     speciesCare(params.gbifKey, locals.identity.household.id, locals.identity.language),
     getSpecies(params.gbifKey),
   ]);
-  return { care, species, outdoorMonths: await outdoorMonths(params.gbifKey, locals.identity.household.id), canEditCare: locals.identity.member.role !== 'sitter', canEdit: locals.identity.member.role !== 'sitter' };
+  return { care, species, outdoorMonths: await outdoorMonths(params.gbifKey, locals.identity.household.id), canEditCare: locals.identity.member.role !== 'sitter', canEdit: locals.identity.member.role !== 'sitter',
+    canEditNames: locals.identity.member.role !== 'sitter' && locals.identity.household.isServer };
 };
