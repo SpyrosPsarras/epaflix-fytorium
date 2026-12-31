@@ -73,6 +73,8 @@ describe('NEW_HOUSEHOLDS on', () => {
   let server: Login;
   let serverHousehold: string;
   beforeAll(async () => {
+    // The default fake has no such item, which counts as a failed fetch and retries for minutes.
+    harness.setNames('wikidata', { entities: { Q910001: { id: 'Q910001', labels: {} } } });
     server = await harness.login();
     serverHousehold = (await me(server)).household.id;
   });
