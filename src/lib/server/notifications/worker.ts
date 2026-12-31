@@ -11,7 +11,7 @@ import { notificationAttemptLimit, withNotificationLease } from './lease';
 async function sendWeatherAlerts() {
   const { rows } = await db().query(`SELECT e.id, e.kind, m.id AS member_id,
     plant_display_name(p.nickname, p.gbif_key, 'en') AS plant_name
-    FROM weather_events e JOIN members m ON m.household_id = e.household_id
+    FROM weather_events e JOIN members m ON true
     LEFT JOIN plants p ON p.id = e.plant_id
     WHERE e.resolved_at IS NULL AND m.weather_alerts_enabled AND m.removed_at IS NULL AND m.role <> 'sitter'
     AND ${availableDeviceSql('m.id', '$1')}

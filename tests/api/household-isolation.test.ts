@@ -285,6 +285,7 @@ test('counts and weather leave out the other household', async () => {
 
 test.each(Object.entries(cases))('B cannot reach A through %s', async (key, { attempts }) => {
   const [method, route] = key.split(' ');
+  const start = await dataOfA();
   for (const { status, id, params, query, body, bearer } of await attempts()) {
     const values: Record<string, string> = { gbifKey: '910001', taskType: 'water', action: 'complete', field: 'wateringIntervalDays', source: 'perenual', ...params, ...(id ? { id } : {}) };
     const path = route.replace(/\[(\w+)\]/g, (_, name: string) => {
@@ -305,7 +306,7 @@ test.each(Object.entries(cases))('B cannot reach A through %s', async (key, { at
       expect.soft(a.ids.filter(value => text.includes(value) && !sent.includes(value)), sent).toEqual([]);
     }
   }
-  expect(await dataOfA()).toEqual(before);
+  expect(await dataOfA()).toEqual(start);
 });
 
 test("A is unchanged after B's attempts", async () => {

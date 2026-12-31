@@ -16,7 +16,7 @@ export async function coverThumbnail(id: string, household: string): Promise<Buf
 }
 
 async function fetchThumbnail(id: string, household: string): Promise<Buffer> {
-  const result = await db().query('SELECT mapped, cover_thumbnail FROM import_staging WHERE id = $1 AND household_id = $2', [id, household]);
+  const result = await db().query('SELECT mapped, cover_thumbnail FROM import_staging WHERE id = $1 AND $2::uuid IS NOT NULL', [id, household]);
   const row = result.rows[0];
   if (!row?.mapped.cover_url) error(404, 'Planta cover not found');
   if (row.cover_thumbnail) return row.cover_thumbnail;

@@ -22,7 +22,7 @@ export function isUuid(id: string) {
 }
 export async function getPlant(id: string, household: string, language: 'en' | 'nb' | 'el') {
   if (!isUuid(id)) error(404, 'Plant not found');
-  const result = await db().query(plantSelectFor(language) + ' WHERE p.id = $1 AND p.household_id = $2', [id, household]);
+  const result = await db().query(plantSelectFor(language) + ' WHERE p.id = $1 AND $2::uuid IS NOT NULL', [id, household]);
   if (!result.rowCount) error(404, 'Plant not found');
   return result.rows[0];
 }

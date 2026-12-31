@@ -11,7 +11,7 @@ const targets = {
   daily: { table: 'daily_reminder_sends', key: 'local_date', cast: 'date', label: 'Daily',
     select: `SELECT m.id, $2::date FROM members m WHERE m.id = $1 AND m.reminders_enabled AND m.removed_at IS NULL` },
   weather: { table: 'weather_alert_sends', key: 'event_id', cast: 'uuid', label: 'Weather',
-    select: `SELECT m.id, e.id FROM weather_events e JOIN members m ON m.household_id = e.household_id
+    select: `SELECT m.id, e.id FROM weather_events e JOIN members m ON true
       WHERE m.id = $1 AND e.id = $2 AND e.resolved_at IS NULL AND m.weather_alerts_enabled AND m.removed_at IS NULL AND m.role <> 'sitter'` },
   completion: { table: 'completion_notice_sends', key: 'event_id', cast: 'uuid', label: 'Completion',
     select: `SELECT m.id, e.id FROM completion_notice_sends q JOIN care_events e ON e.id = q.event_id

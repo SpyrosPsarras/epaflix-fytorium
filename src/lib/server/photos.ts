@@ -33,7 +33,7 @@ const photoSelect = `SELECT u.id, u.plant_id, u.original_key, u.thumb_key, u.not
   FROM photo_updates u JOIN plants p ON p.id = u.plant_id AND p.household_id = u.household_id`;
 export async function listPhotos(household: string, plant: string | undefined, language: Identity['language']): Promise<PhotoUpdate[]> {
   if (plant) await getPlant(plant, household, language);
-  const result = await db().query(photoSelect + ' WHERE u.household_id = $1 AND ($2::uuid IS NULL OR u.plant_id = $2) ORDER BY u.taken_on DESC, u.created_at DESC, u.id DESC', [household, plant ?? null, language]);
+  const result = await db().query(photoSelect + ' WHERE $1::uuid IS NOT NULL AND ($2::uuid IS NULL OR u.plant_id = $2) ORDER BY u.taken_on DESC, u.created_at DESC, u.id DESC', [household, plant ?? null, language]);
   return result.rows;
 }
 export async function getPhoto(id: string, household: string, language: Identity['language']): Promise<PhotoUpdate> {

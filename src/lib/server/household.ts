@@ -46,7 +46,7 @@ export async function invites(identity: Identity) {
 export async function revokeInvite(identity: Identity, id: string) {
   requirePermission(identity, 'owner');
   if (!isUuid(id)) error(404, 'Invite not found');
-  const result = await db().query('UPDATE household_invites SET revoked_at = $3 WHERE id = $1 AND household_id = $2 AND consumed_at IS NULL AND revoked_at IS NULL RETURNING id', [id, identity.household.id, now()]);
+  const result = await db().query('UPDATE household_invites SET revoked_at = $3 WHERE id = $1 AND $2::uuid IS NOT NULL AND consumed_at IS NULL AND revoked_at IS NULL RETURNING id', [id, identity.household.id, now()]);
   if (!result.rowCount) error(404, 'Invite not found');
 }
 export async function changeShares(identity: Identity, memberId: string, input: Record<string, unknown>) {

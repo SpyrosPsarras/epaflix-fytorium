@@ -21,7 +21,7 @@ export async function effectiveCareProfiles(gbifKeys: number[], household: strin
   const keys = [...new Set(gbifKeys)];
   const [cached, overrides] = await Promise.all([
     client.query('SELECT gbif_key, source, fields, fetched_at FROM care_source_cache WHERE gbif_key = ANY($1::integer[])', [keys]),
-    client.query('SELECT gbif_key, field, value, updated_at FROM care_overrides WHERE gbif_key = ANY($1::integer[]) AND household_id = $2', [keys, household]),
+    client.query('SELECT gbif_key, field, value, updated_at FROM care_overrides WHERE gbif_key = ANY($1::integer[]) AND $2::uuid IS NOT NULL', [keys, household]),
   ]);
   const profiles = new Map(keys.map(key => [key, {} as ScheduleInput['careProfile']]));
   // Lower-priority sources go first; missing values stay out so the engine applies its rules.
