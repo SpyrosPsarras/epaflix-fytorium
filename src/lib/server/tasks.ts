@@ -6,13 +6,12 @@ import { taskViewSettings } from './task-view-settings';
 import { getCustomTask } from './custom-tasks';
 import { schedule, postponedUntil, taskTypes, type TaskType, type Task, type ScheduleInput } from '$lib/schedule/engine';
 import { taskKey, taskPresentation, type CareEvent, type ListedTask, type TaskList, type TaskViewSettings, type PlantSchedule, type ScheduledTask } from '$lib/tasks';
-import type { Identity } from './auth';
+import type { HouseholdZone, Identity } from './auth';
 import { visiblePlantSql, requireSharedPlant, requireOwnUndo } from './policy';
 import { requireUndo, withUndoFlag, withUndoFlags } from './undo-policy';
 import { getPlant, isUuid, plantSelectFor, potErrors } from './plants';
 import { db, withSnapshot, withTransaction } from './db';
 import { now, calendarDate } from './clock';
-import { config } from './config';
 import type { ForecastDay } from '$lib/weather';
 import { recentRain } from './weather/rain';
 import { taskWeather, weatherReport } from './weather/cache';
@@ -30,10 +29,10 @@ export async function history(plantId: string, identity: Identity): Promise<Care
   const household = identity.household.id;
   await getPlant(plantId, household, identity.language);
   const result = await db().query(namedEvents + ' WHERE e.plant_id = $1 AND e.household_id = $2 ORDER BY e.occurred_at DESC, e.event_order DESC', [plantId, household]);
-  return withUndoFlags(identity, result.rows.map(event => ({ ...event, occurred_on: calendarDate(event.occurred_at) })));
+  return withUndoFlags(identity, result.rows.map(event => ({ ...event, occurred_on: calendarDate(event.occurred_at, identity.household.timezone) })));
 }
 
-async function schedulePlantTasks(plants: Awaited<ReturnType<typeof getPlant>>[], household: string, today: string, language: Identity['language'], database: Database = db(), taskOnly = false) {
+async function schedulePlantTasks(plants: Awaited<ReturnType<typeof getPlant>>[], { id: household, timezone }: HouseholdZone, today: string, language: Identity['language'], database: Database = db(), taskOnly = false) {
   const plantIds = plants.map(plant => plant.id);
   const [sites, events, intervals, profiles, custom, weather] = await Promise.all([
     database.query('SELECT * FROM sites WHERE id = ANY($1::uuid[]) AND household_id = $2', [plants.map(plant => plant.site_id), household]),
@@ -41,7 +40,7 @@ async function schedulePlantTasks(plants: Awaited<ReturnType<typeof getPlant>>[]
     database.query('SELECT plant_id, task_type, interval_days FROM plant_task_intervals WHERE plant_id = ANY($1::uuid[]) AND household_id = $2', [plantIds, household]),
     effectiveCareProfiles(plants.map(plant => plant.gbif_key), household, database),
     database.query('SELECT * FROM custom_tasks WHERE household_id = $1 AND deleted_at IS NULL AND (plant_id = ANY($2::uuid[]) OR site_id = ANY($3::uuid[])) ORDER BY name, id', [household, plantIds, plants.map(plant => plant.site_id)]),
-    taskOnly ? taskWeather(household, database) : weatherReport(household, language),
+    taskOnly ? taskWeather({ id: household, timezone }, database) : weatherReport({ id: household, timezone }, language),
   ]);
   const sitesById = new Map(sites.rows.map(site => [site.id, site]));
   const historyByPlant: Record<string, ScheduleInput['history']> = {};
@@ -51,11 +50,11 @@ async function schedulePlantTasks(plants: Awaited<ReturnType<typeof getPlant>>[]
     const key = event.plant_id + ':' + identity;
     const history = (historyByPlant[event.plant_id] ??= {})[identity] ??= {};
     if (event.kind === 'completed') {
-      history.lastCompletedOn ??= calendarDate(event.occurred_at);
+      history.lastCompletedOn ??= calendarDate(event.occurred_at, timezone);
       seen.add(key);
     } else if (!seen.has(key)) {
       const field = event.kind === 'snoozed' ? 'snoozedUntil' : 'skippedOn';
-      history[field] = calendarDate(event.occurred_at);
+      history[field] = calendarDate(event.occurred_at, timezone);
       seen.add(key);
     }
   }
@@ -69,8 +68,8 @@ async function schedulePlantTasks(plants: Awaited<ReturnType<typeof getPlant>>[]
     const result = schedule({
       careProfile: profiles.get(plant.gbif_key)!, site: sitesById.get(plant.site_id), pot: plant, plant,
       history: histories, customIntervals: intervalsByPlant[plant.id] ?? {},
-      customTasks: applicable.map(task => ({ id: task.id, intervalDays: task.interval_days, createdOn: calendarDate(task.created_at) })),
-      addedOn: calendarDate(plant.created_at), today,
+      customTasks: applicable.map(task => ({ id: task.id, intervalDays: task.interval_days, createdOn: calendarDate(task.created_at, timezone) })),
+      addedOn: calendarDate(plant.created_at, timezone), today,
       weather: sitesById.get(plant.site_id)?.location === 'outdoor' ? weather.snapshot ?? undefined : undefined,
     });
     const withPostponement = (key: string, task: Task) => {
@@ -84,10 +83,10 @@ async function schedulePlantTasks(plants: Awaited<ReturnType<typeof getPlant>>[]
   return { schedules, sites: sitesById, profiles, weather, events: events.rows };
 }
 
-export async function plantTasks(plantId: string, household: string, language: Identity['language']): Promise<Partial<PlantSchedule>> {
-  const plant = await getPlant(plantId, household, language);
+export async function plantTasks(plantId: string, household: HouseholdZone, language: Identity['language']): Promise<Partial<PlantSchedule>> {
+  const plant = await getPlant(plantId, household.id, language);
   if (plant.status === 'graveyard') return {};
-  return (await schedulePlantTasks([plant], household, calendarDate(now()), language)).schedules.get(plant.id)!;
+  return (await schedulePlantTasks([plant], household, calendarDate(now(), household.timezone), language)).schedules.get(plant.id)!;
 }
 
 export async function listedTasks(identity: Identity, view: TaskList['view']): Promise<TaskList> {
@@ -106,15 +105,15 @@ async function memberSettings(identity: Identity, database?: pg.PoolClient): Pro
 }
 // Your own events of today always, so a setting cannot take away their Undo; others' only with Show others' completed tasks.
 const shownToday = (identity: Identity, settings: TaskViewSettings, today: string) => (event: { occurred_at: Date; by_member: string | null }) =>
-  calendarDate(event.occurred_at) === today && (settings.show_completed || event.by_member === identity.member.id);
+  calendarDate(event.occurred_at, identity.household.timezone) === today && (settings.show_completed || event.by_member === identity.member.id);
 // A completion shown today stands for its occurrence, so the next one is listed only once a later snooze or skip postponed it.
 const pendingDue = (task: ScheduledTask | undefined, completedToday: boolean) => task?.status === 'due' && (!completedToday || task.postponed) ? task.dueOn : null;
 
 // Read inside an Undo's snapshot: the due date and postponement of each plant task's pending occurrence in the member's listing, whatever the view's dates.
 async function pendingOccurrences(client: pg.PoolClient, identity: Identity, plantIds: string[]) {
-  const today = calendarDate(now());
+  const today = calendarDate(now(), identity.household.timezone);
   const plants = await client.query(plantSelectFor(identity.language) + ' WHERE p.id = ANY($1::uuid[]) AND p.household_id = $2', [plantIds, identity.household.id]);
-  const { schedules, events } = await schedulePlantTasks(plants.rows, identity.household.id, today, identity.language, client, true);
+  const { schedules, events } = await schedulePlantTasks(plants.rows, identity.household, today, identity.language, client, true);
   const shown = shownToday(identity, await memberSettings(identity, client), today);
   const completed = new Set(events.filter(event => event.kind === 'completed' && shown(event)).map(event => event.plant_id + ':' + taskKey(event)));
   return (event: Pick<CareEvent, 'plant_id' | 'task_type' | 'custom_task_id'>) => {
@@ -140,7 +139,7 @@ export async function listedTaskContext(identity: Identity, { view, forFeed = fa
   batch?: Awaited<ReturnType<typeof schedulePlantTasks>> & { plants: Awaited<ReturnType<typeof getPlant>>[] };
 }) {
   const household = identity.household.id;
-  const today = calendarDate(now());
+  const today = calendarDate(now(), identity.household.timezone);
   const settings: TaskViewSettings = forFeed ? { sort: 'task', filter: 'all', show_completed: false } : await memberSettings(identity);
   const end = new Date(today + 'T00:00:00Z');
   end.setUTCDate(end.getUTCDate() + (view === 'upcoming' ? 13 : 0));
@@ -148,7 +147,7 @@ export async function listedTaskContext(identity: Identity, { view, forFeed = fa
   const plants = batch ? { rows: batch.plants.filter(plant => settings.filter === 'all' || batch.sites.get(plant.site_id)?.location === settings.filter) }
     : await db().query(plantSelectFor(identity.language) + ` WHERE p.household_id = $1 AND ${visiblePlantSql('$3')} AND ($2 = 'all' OR t.location = $2) ORDER BY display_name, p.id`, [household, settings.filter, identity.member.id]);
   const groups = Object.fromEntries(taskTypes.map(type => [type, new Array<ListedTask>()])) as TaskList['groups'];
-  const context = batch ?? await schedulePlantTasks(plants.rows, household, today, identity.language, db(), identity.member.role === 'sitter');
+  const context = batch ?? await schedulePlantTasks(plants.rows, identity.household, today, identity.language, db(), identity.member.role === 'sitter');
   const { schedules } = context;
   const entries = (schedule: PlantSchedule) => [
     ...taskTypes.map(type => ({ ...schedule[type], task_type: type, custom_task_id: null, custom_task_name: null })),
@@ -234,20 +233,20 @@ export async function undo(identity: Identity, eventId: string) {
     }
     return { event, restored: restoredBy(before, await pendingOccurrences(client, identity, [event.plant_id]), result.rows) };
   });
-  const tasks = await plantTasks(event.plant_id, household, identity.language);
-  return { event: await withUndoFlag(identity, { ...event, occurred_on: calendarDate(event.occurred_at) }), task: taskIn(tasks, taskKey(event)), restored, ...await undoneLists(identity) };
+  const tasks = await plantTasks(event.plant_id, identity.household, identity.language);
+  return { event: await withUndoFlag(identity, { ...event, occurred_on: calendarDate(event.occurred_at, identity.household.timezone) }), task: taskIn(tasks, taskKey(event)), restored, ...await undoneLists(identity) };
 }
 
 export async function dueDates(client: pg.PoolClient, identity: Identity, plantId: string) {
   const plant = await client.query(plantSelectFor(identity.language) + ' WHERE p.id = $1 AND p.household_id = $2', [plantId, identity.household.id]);
-  const tasks = (await schedulePlantTasks(plant.rows, identity.household.id, calendarDate(now()), identity.language, client, true)).schedules.get(plantId)!;
+  const tasks = (await schedulePlantTasks(plant.rows, identity.household, calendarDate(now(), identity.household.timezone), identity.language, client, true)).schedules.get(plantId)!;
   return Object.fromEntries(taskTypes.map(type => [type, dueOf(tasks[type])])) as Record<TaskType, string | null>;
 }
 
 export async function recordInitialWatering(client: pg.PoolClient, identity: Identity, plantId: string, day: string, createdAt: Date) {
   const due = await dueDates(client, identity, plantId);
-  const occurredAt = day === calendarDate(createdAt) ? createdAt : (await client.query<{ at: Date }>(
-    'SELECT $1::date::timestamp AT TIME ZONE $2 AS at', [day, config().householdTimezone],
+  const occurredAt = day === calendarDate(createdAt, identity.household.timezone) ? createdAt : (await client.query<{ at: Date }>(
+    'SELECT $1::date::timestamp AT TIME ZONE $2 AS at', [day, identity.household.timezone],
   )).rows[0].at;
   await recordEvent(client, identity, plantId, 'water', 'completed', randomUUID(), occurredAt, due.water, { sendNotices: false });
 }
@@ -281,7 +280,7 @@ async function careAction(identity: Identity, plantId: string | null, requestId:
     if (claimed.rowCount) await write(client, plants, now());
     const batch = (await client.query('SELECT b.request_id, b.undone_at FROM care_actions a JOIN care_actions b ON b.request_id = COALESCE(a.batch_id, a.request_id) WHERE a.request_id = $1 AND a.household_id = $2', [requestId, household])).rows[0];
     const events = await client.query('SELECT *, due_on::text, postponed_until::text FROM care_events WHERE (request_id = $1 OR batch_id = $1 OR linked_event_id IN (SELECT id FROM care_events WHERE request_id = $1 AND household_id = $2)) AND household_id = $2 ORDER BY event_order', [batch.request_id, household]);
-    return { action: batch, events: await withUndoFlags(identity, events.rows.map(event => ({ ...event, occurred_on: calendarDate(event.occurred_at) })), client) };
+    return { action: batch, events: await withUndoFlags(identity, events.rows.map(event => ({ ...event, occurred_on: calendarDate(event.occurred_at, identity.household.timezone) })), client) };
   });
 }
 
@@ -305,8 +304,8 @@ async function waterWithLiquidFertilizer(client: pg.PoolClient, identity: Identi
 
 export async function completeAll(identity: Identity, plantId: string, requestId: string) {
   const { events } = await careAction(identity, plantId, requestId, 'complete-all', {}, async (client, [plant], at) => {
-    const today = calendarDate(at);
-    const tasks = (await schedulePlantTasks([plant], identity.household.id, today, identity.language, client, true)).schedules.get(plantId)!;
+    const today = calendarDate(at, identity.household.timezone);
+    const tasks = (await schedulePlantTasks([plant], identity.household, today, identity.language, client, true)).schedules.get(plantId)!;
     let watered = false;
     let fertilizeEventId: string | undefined;
     for (const type of [...taskTypes, ...Object.keys(tasks.customTasks)]) {
@@ -318,7 +317,7 @@ export async function completeAll(identity: Identity, plantId: string, requestId
     }
     if (!watered && fertilizeEventId) await waterWithLiquidFertilizer(client, identity, plant, 'fertilize', fertilizeEventId, at, tasks.water, { batchId: requestId });
   });
-  return { events, tasks: await plantTasks(plantId, identity.household.id, identity.language) };
+  return { events, tasks: await plantTasks(plantId, identity.household, identity.language) };
 }
 
 export async function completeType(identity: Identity, taskType: string, requestId: string) {
@@ -329,8 +328,8 @@ export async function completeType(identity: Identity, taskType: string, request
   const { action, events } = await careAction(identity, null, requestId, 'complete-type', { task_type: taskType }, async (client, _, at) => {
     if (isUuid(taskType)) await getCustomTask(household, taskType, client);
     const plants = await client.query(plantSelectFor(identity.language) + ` WHERE p.household_id = $1 AND ${visiblePlantSql('$2')} AND ($3 = 'all' OR t.location = $3) ORDER BY p.id FOR UPDATE OF p`, [household, identity.member.id, filter]);
-    const today = calendarDate(at);
-    const { schedules } = await schedulePlantTasks(plants.rows, household, today, identity.language, client, true);
+    const today = calendarDate(at, identity.household.timezone);
+    const { schedules } = await schedulePlantTasks(plants.rows, identity.household, today, identity.language, client, true);
     for (const plant of plants.rows) {
       const tasks = schedules.get(plant.id)!;
       const task = taskIn(tasks, taskType);
@@ -352,27 +351,27 @@ export async function repot(identity: Identity, plantId: string, input: Record<s
   const requestId = input.request_id;
   const { events } = await careAction(identity, plantId, requestId, 'repot', pot, async (client, [plant], at) => {
     const previous = { pot_type: plant.pot_type, pot_size_cm: plant.pot_size_cm, soil_type: plant.soil_type };
-    const task = (await schedulePlantTasks([plant], identity.household.id, calendarDate(at), identity.language, client, true)).schedules.get(plantId)!.repot;
+    const task = (await schedulePlantTasks([plant], identity.household, calendarDate(at, identity.household.timezone), identity.language, client, true)).schedules.get(plantId)!.repot;
     await client.query('UPDATE plants SET pot_type = $1, pot_size_cm = $2, soil_type = $3 WHERE id = $4 AND household_id = $5', [pot.pot_type, pot.pot_size_cm, pot.soil_type, plantId, identity.household.id]);
     await recordEvent(client, identity, plantId, 'repot', 'completed', requestId, at, dueOf(task), { previousPot: previous });
   });
-  return json({ event: events[0], task: (await plantTasks(plantId, identity.household.id, identity.language)).repot });
+  return json({ event: events[0], task: (await plantTasks(plantId, identity.household, identity.language)).repot });
 }
 
 
 export async function complete(identity: Identity, plantId: string, taskType: string, requestId: string, kind: CareEvent['kind'] = 'completed') {
   if (!taskTypes.includes(taskType as TaskType) && !isUuid(taskType)) error(404, 'Task type not found');
   const { events } = await careAction(identity, plantId, requestId, taskType + ':' + kind, {}, async (client, [plant], at) => {
-    const tasks = (await schedulePlantTasks([plant], identity.household.id, calendarDate(at), identity.language, client, true)).schedules.get(plantId)!;
+    const tasks = (await schedulePlantTasks([plant], identity.household, calendarDate(at, identity.household.timezone), identity.language, client, true)).schedules.get(plantId)!;
     const task = taskIn(tasks, taskType);
     if (!task) error(404, 'Custom task not found for this plant');
     if (task.status === 'not_applicable') error(422, 'This task is not applicable.');
-    if (kind === 'snoozed' && task.dueOn > calendarDate(at)) error(409, 'Only due or late tasks can be snoozed.');
-    const until = kind === 'completed' ? null : postponedUntil(kind, calendarDate(at), task.intervalDays);
+    if (kind === 'snoozed' && task.dueOn > calendarDate(at, identity.household.timezone)) error(409, 'Only due or late tasks can be snoozed.');
+    const until = kind === 'completed' ? null : postponedUntil(kind, calendarDate(at, identity.household.timezone), task.intervalDays);
     const eventId = await recordEvent(client, identity, plantId, taskType, kind, requestId, at, task.dueOn, { until });
     if (kind === 'completed') await waterWithLiquidFertilizer(client, identity, plant, taskType, eventId, at, tasks.water);
   });
-  const tasks = await plantTasks(plantId, identity.household.id, identity.language);
+  const tasks = await plantTasks(plantId, identity.household, identity.language);
   return { event: events[0], linked_events: events.filter(event => event.linked_event_id === events[0]?.id), task: taskIn(tasks, taskType) };
 }
 
@@ -381,7 +380,7 @@ export async function completeRain(identity: Identity, requestId: string) {
   const { action, events } = await careAction(identity, null, requestId, 'rain', {}, async (client, _, at) => {
     const cache = await client.query("SELECT data FROM weather_cache WHERE household_id = $1 AND kind = 'forecast'", [household]);
     const days: ForecastDay[] = cache.rows[0]?.data ?? [];
-    const rain = await client.query("SELECT id, batch_id FROM weather_events WHERE household_id = $1 AND kind = 'rain' AND resolved_at IS NULL AND starts_on = ANY($2::date[]) ORDER BY starts_on DESC", [household, recentRain(days, calendarDate(at)).map(day => day.date)]);
+    const rain = await client.query("SELECT id, batch_id FROM weather_events WHERE household_id = $1 AND kind = 'rain' AND resolved_at IS NULL AND starts_on = ANY($2::date[]) ORDER BY starts_on DESC", [household, recentRain(days, calendarDate(at, identity.household.timezone)).map(day => day.date)]);
     if (!rain.rowCount) error(409, { message: 'No recent rain report for outdoor plants.', reason: 'rain_report_not_ready' });
     const existing = await client.query('SELECT request_id FROM care_actions WHERE request_id = ANY($1::uuid[]) AND household_id = $2 AND undone_at IS NULL ORDER BY created_at DESC, request_id DESC LIMIT 1', [rain.rows.map(row => row.batch_id).filter(Boolean), household]);
     const batchId: string = existing.rows[0]?.request_id ?? requestId;
@@ -391,7 +390,7 @@ export async function completeRain(identity: Identity, requestId: string) {
       const locked = await client.query("SELECT p.id FROM plants p JOIN sites s ON s.id = p.site_id WHERE p.household_id = $1 AND p.status = 'active' AND s.location = 'outdoor' ORDER BY p.id FOR UPDATE OF p, s", [household]);
       if (!locked.rowCount) error(409, 'No active outdoor plants.');
       const plants = await client.query(plantSelectFor(identity.language) + ' WHERE p.id = ANY($1::uuid[]) AND p.household_id = $2 ORDER BY p.id', [locked.rows.map(row => row.id), household]);
-      const { schedules } = await schedulePlantTasks(plants.rows, household, calendarDate(at), identity.language, client, true);
+      const { schedules } = await schedulePlantTasks(plants.rows, identity.household, calendarDate(at, identity.household.timezone), identity.language, client, true);
       for (const plant of plants.rows) await recordEvent(client, identity, plant.id, 'water', 'completed', randomUUID(), at, dueOf(schedules.get(plant.id)!.water), { batchId });
     }
     await client.query('UPDATE weather_events SET batch_id = $2 WHERE id = ANY($1::uuid[])', [rain.rows.map(row => row.id), batchId]);

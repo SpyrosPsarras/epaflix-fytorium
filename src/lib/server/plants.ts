@@ -2,6 +2,7 @@ import { error, isHttpError, json } from '@sveltejs/kit';
 import { readJsonObject } from './json';
 import { db } from './db';
 import { plantChoices, plantBooleans, plantNumbers, type PlantInput } from '$lib/plants';
+import type { HouseholdZone } from './auth';
 import { calendarDate, isCalendarDate, now } from './clock';
 import { healthValues } from '$lib/photos';
 
@@ -37,7 +38,7 @@ export function potErrors(input: Record<string, unknown>): Record<string, string
   return errors;
 }
 type PlantWrite = Omit<PlantInput, 'site_id'> & { site_id: string | null; last_watered_on?: string; search_id?: unknown; gbif_key?: unknown; confirmed?: unknown };
-export async function readPlant(request: Request, household: string, allowNoSite = false): Promise<PlantWrite | Response> {
+export async function readPlant(request: Request, household: HouseholdZone, allowNoSite = false): Promise<PlantWrite | Response> {
   let input: Record<string, unknown>;
   try { input = await readJsonObject(request); }
   catch (cause) {
@@ -74,7 +75,7 @@ export async function readPlant(request: Request, household: string, allowNoSite
   }
   const watered = input.last_watered_on;
   if (request.method === 'POST' && watered !== undefined) {
-    const today = calendarDate(time);
+    const today = calendarDate(time, household.timezone);
     if (!isCalendarDate(watered) || watered > today || Date.parse(today) - Date.parse(watered) > 365 * 86400000) {
       errors.last_watered_on = 'Choose a date in the last year, not in the future.';
     } else if (!errors.birthday && typeof input.birthday === 'string' && watered < input.birthday) {
@@ -84,7 +85,7 @@ export async function readPlant(request: Request, household: string, allowNoSite
   if (!(allowNoSite && input.site_id === null)) {
     if (typeof input.site_id !== 'string' || !isUuid(input.site_id)) errors.site_id = 'Choose a site in your household.';
     else {
-      const site = await db().query('SELECT id FROM sites WHERE id = $1 AND household_id = $2', [input.site_id, household]);
+      const site = await db().query('SELECT id FROM sites WHERE id = $1 AND household_id = $2', [input.site_id, household.id]);
       if (!site.rowCount) errors.site_id = 'Choose a site in your household.';
     }
   }

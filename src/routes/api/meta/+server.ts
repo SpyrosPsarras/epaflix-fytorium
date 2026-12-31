@@ -8,5 +8,5 @@ export const GET: RequestHandler = ({ locals }) => {
   const identity = requirePermission(locals.identity, 'self');
   const settings = config();
   return json({ minAppVersion: settings.minAppVersion, serverVersion: settings.serverVersion,
-    today: calendarDate(now()), timezone: settings.householdTimezone, role: identity.member.role });
+    today: calendarDate(now(), identity.household.timezone), timezone: identity.household.timezone, role: identity.member.role });
 };

@@ -10,7 +10,7 @@ vi.mock('pg', () => ({ default: { Pool: class { connect = fixture.connect; query
 vi.mock('../../src/lib/server/config', () => ({ config: () => ({ householdTimezone: 'UTC', databaseUrl: 'postgres://synthetic.invalid/test' }) }));
 import { complete, completeAll, completeType } from '../../src/lib/server/tasks';
 
-const identity: Identity = { language: 'en', household: { id: randomUUID(), name: 'Synthetic household' }, member: { id: randomUUID(), role: 'owner' } };
+const identity: Identity = { language: 'en', household: { id: randomUUID(), name: 'Synthetic household', timezone: 'UTC' }, member: { id: randomUUID(), role: 'owner' } };
 const plant = { ...fixturePlant, id: randomUUID(), household_id: identity.household.id, site_id: randomUUID(), gbif_key: 910001,
   status: 'active', created_at: new Date('2020-01-01T12:00:00Z') };
 const custom = { id: randomUUID(), household_id: identity.household.id, plant_id: plant.id, site_id: null, name: 'Synthetic inspection', interval_days: 1, created_at: plant.created_at, deleted_at: null };

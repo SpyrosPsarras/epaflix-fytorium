@@ -5,14 +5,14 @@ import { now, calendarDate } from './clock';
 import { removePhotos } from './photo-storage';
 import { chosenSpecies, saveSpecies } from './species';
 import { kickNameFetch } from './names';
-import type { Identity } from './auth';
+import type { HouseholdZone, Identity } from './auth';
 import type { PlantSpeciesChange } from '$lib/plants';
 
-export async function moveToGraveyard(id: string, household: string, language: Identity['language']) {
-  await getPlant(id, household, language);
+export async function moveToGraveyard(id: string, household: HouseholdZone, language: Identity['language']) {
+  await getPlant(id, household.id, language);
   // Keep the first date on retries and serialize with task commands and photo uploads.
-  await db().query("UPDATE plants SET status = 'graveyard', graveyard_on = $3 WHERE id = $1 AND household_id = $2 AND status = 'active'", [id, household, calendarDate(now())]);
-  return getPlant(id, household, language);
+  await db().query("UPDATE plants SET status = 'graveyard', graveyard_on = $3 WHERE id = $1 AND household_id = $2 AND status = 'active'", [id, household.id, calendarDate(now(), household.timezone)]);
+  return getPlant(id, household.id, language);
 }
 
 export async function restorePlant(id: string, household: string, input: Record<string, unknown>, language: Identity['language']) {
@@ -74,10 +74,10 @@ export async function changeSpecies(id: string, identity: Identity, input: Recor
 }
 
 // The display names are what a plant of each species without a nickname shows, so history reads like the rest of the app.
-export async function speciesChanges(id: string, household: string, language: 'en' | 'nb' | 'el' = 'en'): Promise<PlantSpeciesChange[]> {
-  await getPlant(id, household, language);
+export async function speciesChanges(id: string, household: HouseholdZone, language: 'en' | 'nb' | 'el' = 'en'): Promise<PlantSpeciesChange[]> {
+  await getPlant(id, household.id, language);
   const result = await db().query(`SELECT id, previous_gbif_key, previous_name, plant_display_name(NULL, previous_gbif_key, $3) AS previous_display_name,
     next_gbif_key, next_name, plant_display_name(NULL, next_gbif_key, $3) AS next_display_name, changed_at, by_name
-    FROM plant_species_changes WHERE plant_id = $1 AND household_id = $2 ORDER BY changed_at DESC, id DESC`, [id, household, language]);
-  return result.rows.map(row => ({ ...row, changed_on: calendarDate(row.changed_at) }));
+    FROM plant_species_changes WHERE plant_id = $1 AND household_id = $2 ORDER BY changed_at DESC, id DESC`, [id, household.id, language]);
+  return result.rows.map(row => ({ ...row, changed_on: calendarDate(row.changed_at, household.timezone) }));
 }

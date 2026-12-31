@@ -12,7 +12,7 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
   checkOrigin(request);
   const household = locals.identity.household.id;
   const plant = await getPlant(params.id, household, locals.identity.language);
-  const input = await readPlant(request, household, plant.status === 'graveyard');
+  const input = await readPlant(request, locals.identity.household, plant.status === 'graveyard');
   if (input instanceof Response) return input;
   const assignments = plantFields.map((field, index) => field + ' = $' + (index + 3));
   try {
