@@ -1,6 +1,6 @@
 # Several households on one server
 
-Status: owner decisions recorded 2026-12-31. No code is written yet.
+Status: built. The owner decisions were recorded on 2026-12-31.
 
 ## Why
 
