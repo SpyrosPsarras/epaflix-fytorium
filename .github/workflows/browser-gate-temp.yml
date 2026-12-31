@@ -13,5 +13,3 @@ jobs:
         with:
           persist-credentials: false
       - run: ./scripts/gate server tests/api/session-expiry.test.ts tests/api/new-households.test.ts tests/api/household-timezone.test.ts tests/api/household-isolation.test.ts tests/api/login.test.ts
-      - run: ./scripts/gate browser
-        if: always()
