@@ -285,7 +285,6 @@ test('weather, location, rain and undo require authentication, reject foreign or
   for (const request_id of [undefined, 'invalid', 42]) expect((await request('/api/weather/rain/water', 'POST', { request_id })).status).toBe(422);
   fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   // Membership has no invitation interface on this base. Only membership setup bypasses HTTP.
-  await fixtureDb.query('DROP INDEX households_singleton');
   const foreign = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test foreign weather household') RETURNING id");
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-weather-other', 'owner' FROM members LIMIT 1", [foreign.rows[0].id]);
   const other = await harness.login('synthetic-weather-other');

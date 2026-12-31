@@ -59,7 +59,6 @@ test('previews staged covers without leaking URLs and refuses missing or foreign
   expect((await owner.request(`${endpoint}/invalid/cover`)).status).toBe(404);
   const fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   try {
-    await fixtureDb.query('DROP INDEX IF EXISTS households_singleton');
     const other = await fixtureDb.query("INSERT INTO households (name) VALUES ('Synthetic cover household') RETURNING id");
     await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-cover-other', 'owner' FROM members LIMIT 1", [other.rows[0].id]);
   } finally { await fixtureDb.end(); }
@@ -509,7 +508,6 @@ test('allows only owners, scopes review and commit to the household, and checks 
   const fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   try {
     for (const role of ['family', 'sitter']) await fixtureDb.query('INSERT INTO members (household_id, issuer, subject, role) SELECT household_id, issuer, $1, $2 FROM members LIMIT 1', ['synthetic-import-' + role, role]);
-    await fixtureDb.query('DROP INDEX IF EXISTS households_singleton');
     const foreign = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test other import household') RETURNING id");
     await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-import-other', 'owner' FROM members LIMIT 1", [foreign.rows[0].id]);
   } finally { await fixtureDb.end(); }

@@ -307,7 +307,6 @@ test('requires login and same origin, requires confirmation after expiry and ref
   const fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   try {
     // Invitations have no API yet. SQL supplies membership only.
-    await fixtureDb.query('DROP INDEX households_singleton');
     const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test identification household') RETURNING id");
     await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-identification-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   } finally { await fixtureDb.end(); }

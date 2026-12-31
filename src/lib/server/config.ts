@@ -52,6 +52,7 @@ export function config() {
     minioAccessKey: required('MINIO_ACCESS_KEY'),
     minioSecretKey: required('MINIO_SECRET_KEY'),
     householdTimezone,
+    newHouseholds: env.NEW_HOUSEHOLDS === 'true',
     openMeteoBaseUrl: new URL(env.OPEN_METEO_BASE_URL ?? 'https://api.open-meteo.com/'),
     openMeteoClimateBaseUrl: new URL(env.OPEN_METEO_CLIMATE_BASE_URL ?? 'https://climate-api.open-meteo.com/'),
     openMeteoGeocodingBaseUrl: new URL(env.OPEN_METEO_GEOCODING_BASE_URL ?? 'https://geocoding-api.open-meteo.com/'),
