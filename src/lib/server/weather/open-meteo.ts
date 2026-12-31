@@ -19,13 +19,13 @@ function locationUrl(path: string, base: URL, location: HouseholdLocation) {
   url.searchParams.set('longitude', String(location.longitude));
   return url;
 }
-export async function fetchForecast(location: HouseholdLocation): Promise<ForecastDay[]> {
+export async function fetchForecast(location: HouseholdLocation, timezone: string): Promise<ForecastDay[]> {
   const fields = ['temperature_2m_min', 'temperature_2m_max', 'precipitation_sum', 'daylight_duration'];
   const url = locationUrl('v1/forecast', config().openMeteoBaseUrl, location);
   url.searchParams.set('daily', fields.join(','));
   url.searchParams.set('past_days', '2');
   url.searchParams.set('forecast_days', '7');
-  url.searchParams.set('timezone', config().householdTimezone);
+  url.searchParams.set('timezone', timezone);
   const daily = await dailyRequest(url, fields);
   return daily.time.map((date, i) => {
     const minC = Number(daily.temperature_2m_min[i]), maxC = Number(daily.temperature_2m_max[i]);

@@ -1,11 +1,11 @@
 # Fytorium
 
-Plant care for one household, with shared tasks and a care history.
+Plant care for a household, with shared tasks and a care history.
 
 ## Language
 
 **Household**:
-The people sharing one collection of plants and one location for weather. One Fytorium instance serves one household.
+The people sharing one collection of plants and one location for weather. One Fytorium server holds one household, or several separate ones that cannot see each other. Each has its own time zone. The first one created is the **server's household**.
 
 **Member**:
 A person with access to the household. An owner manages it, family members can edit everything, and sitters can only complete tasks for plants shared with them.
@@ -38,7 +38,7 @@ A botanical taxon at species rank or below, in kingdom Plantae. A Planta import 
 A GBIF occurrence's first still image, licensed CC BY 4.0 or CC0, shown beside species candidates on web and Android with photographer credit linking to the source page. Postgres caches its sanitised thumbnail and credit for 30 days, including a no-photo result. A GBIF photo lookup or image download failure shortens that cache lifetime to one hour before retrying. Its common name is the stored chosen common name in the request language with English fallback, or none for an unstored species. Owner and family read `/api/species/:gbifKey/photo` and `/photo/credit`; external image URLs stay server-side. Missing or failed photos show "No reference photo".
 
 **Name index**:
-The instance-wide collection of species names, each tied to a GBIF key, language and name source.
+The collection of species names shared by the whole server, each tied to a GBIF key, language and name source. Only the owner and family of the server's household can add or remove names.
 
 **Vernacular name**:
 A common name for a species in English, Norwegian or Greek. Different species can share a vernacular name.
@@ -60,7 +60,7 @@ The effective care values for a species, with a source for each value. Owner ove
 A care action for a plant or site. Built-in task types are `water`, `fertilize`, `clean_leaves`, `remove_dead`, `cut_back` and `repot`. Their labels are Water, Fertilize, Clean leaves, Remove dead flowers and leaves, Seasonal cut-back and Repot. The pure schedule engine returns tasks keyed by type, with an interval, due date or `not_applicable`, and the inputs and adjustments behind them. Today groups due and late tasks by task type, plant or site, following the task view.
 
 **Due date**:
-A calendar date in the household time zone, configured by HOUSEHOLD_TIMEZONE and defaulting to Europe/Oslo. With no completion, watering is due on the date the plant was added. Other interval tasks are first due on added date plus interval. Otherwise tasks are due on the last effective completion date plus the current interval. Seasonal cut-back uses pruning months instead. Reads recompute due dates. Schedules store no due date. A care event keeps the due date it acted on only to place today's completed, snoozed or skipped row and to name the pending occurrence it acted on; schedules never read it. Anchors have source `history` in Based on.
+A calendar date in the household time zone. The owner sets the zone; until then it is HOUSEHOLD_TIMEZONE, which defaults to Europe/Oslo. With no completion, watering is due on the date the plant was added. Other interval tasks are first due on added date plus interval. Otherwise tasks are due on the last effective completion date plus the current interval. Seasonal cut-back uses pruning months instead. Reads recompute due dates. Schedules store no due date. A care event keeps the due date it acted on only to place today's completed, snoozed or skipped row and to name the pending occurrence it acted on; schedules never read it. Anchors have source `history` in Based on.
 
 **Task occurrence**:
 One listed instance of a task for a plant. A pending occurrence is identified by its plant, task, due date and whether a snooze or skip set that date; Today and Upcoming list at most one per plant and task. A completion, snooze or skip is its own occurrence, identified by its care event, and stays at the due date it acted on, or its own day for events from before that date was stored. A snooze or skip row names the date it set. A result recorded on a device belongs to the occurrence it was recorded on. Unrelated to a GBIF occurrence.
@@ -268,7 +268,7 @@ An encrypted push for an open rain or low-temperature weather event, sent only t
 Owner, family or sitter. Owners alone manage invites, member removal and plant shares, household settings including location, and Planta import. Family can read and edit all other household data, including species names, care values and unmatched species.
 
 **Invite**:
-An owner's single-use link admitting a new OIDC identity or reactivating a removed member as family or sitter, with chosen plants for a sitter. It expires after seven days and can be revoked. Reactivation applies the invite's role and shares in the same household; an invite cannot move a member between households or change an active member's role.
+An owner's single-use link admitting a new OIDC identity or reactivating a removed member as family or sitter, with chosen plants for a sitter. It expires after seven days and can be revoked. Reactivation applies the invite's role and shares in the same household; an invite cannot change an active member's role. It can move a member from another household only when that household is empty and they are its only member; the empty household is then deleted.
 
 **Share**:
 Permission for a sitter to see one active household plant's Today and Upcoming tasks and basic page, and to complete, snooze, skip, handle all due tasks or undo their own care. It grants no access to plant lists, sites, photos, journal, history, care explanations or household editing; graveyard and deleted plants are invisible, and personal notifications are the only settings exception.

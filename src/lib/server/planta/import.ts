@@ -1,6 +1,6 @@
 import { requirePermission } from '../policy';
 import { error } from '@sveltejs/kit';
-import type { Identity } from '../auth';
+import type { HouseholdZone, Identity } from '../auth';
 import { db, withTransaction } from '../db';
 import { now, calendarDate, isCalendarDate } from '../clock';
 import { chosenSpecies, matchPlantaSpecies, recordSpeciesSearch, withCommonNames } from '../species';
@@ -40,7 +40,7 @@ export function namesAfterImport(plantaName: string | null, plant?: PlantaNames)
   if (plantaName === null) return plant;
   return { nickname: plant.planta_name === null || plant.planta_name === plantaName ? plant.nickname : plantaName, planta_name: plantaName };
 }
-function mapPlant(raw: any): { id: string; mapped: ImportedFields } {
+function mapPlant(raw: any, timezone: string): { id: string; mapped: ImportedFields } {
   if (typeof raw?.id !== 'string' || !raw.id || raw.id.length > 200) error(502, 'Planta returned an invalid plant ID.');
   const pot = raw.environment?.pot;
   const potType = text(pot?.type)?.toLowerCase();
@@ -53,7 +53,7 @@ function mapPlant(raw: any): { id: string; mapped: ImportedFields } {
     const date = new Date(value);
     const day = value.slice(0, 10);
     const dateOnly = value.length === 10;
-    if (!isCalendarDate(day) || !Number.isFinite(date.getTime()) || (dateOnly ? day > calendarDate(now()) : date.getTime() > now().getTime())) error(422, 'Planta supplied an invalid or future last care date.');
+    if (!isCalendarDate(day) || !Number.isFinite(date.getTime()) || (dateOnly ? day > calendarDate(now(), timezone) : date.getTime() > now().getTime())) error(422, 'Planta supplied an invalid or future last care date.');
     care[task] = dateOnly ? day : date.toISOString();
   }
   const localized = text(raw.names?.localizedName);
@@ -102,12 +102,12 @@ export async function staging(household: string, language: CommonNameLanguage): 
       can_commit: canCommit, can_review: row.status !== 'committed', cover_status: coverStatus };
   });
 }
-export async function stageImport(code: string, household: string, language: CommonNameLanguage) {
+export async function stageImport(code: string, { id: household, timezone }: HouseholdZone, language: CommonNameLanguage) {
   const api = new PlantaClient();
   let plants: ReturnType<typeof mapPlant>[];
   try {
     await api.authorize(code);
-    plants = (await api.addedPlants()).map(mapPlant);
+    plants = (await api.addedPlants()).map(plant => mapPlant(plant, timezone));
   } finally { api.discard(); }
   const mappedRows: { id: string; mapped: ImportedFields; candidates: ImportStaging['candidates']; selected: ImportStaging['selected'] }[] = [];
   for (const plant of plants) {

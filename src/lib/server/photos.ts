@@ -24,8 +24,8 @@ export async function storePhotoPair(keys: string[], original: Buffer, thumb: Bu
   await storePhoto(keys[1], thumb);
 }
 
-export function photoToday() {
-  return calendarDate(now());
+export function photoToday(timezone: string) {
+  return calendarDate(now(), timezone);
 }
 const photoSelect = `SELECT u.id, u.plant_id, u.original_key, u.thumb_key, u.note, u.health,
   to_char(u.taken_on, 'YYYY-MM-DD') AS taken_on, u.created_at, u.created_by, u.is_cover,
@@ -52,7 +52,7 @@ export async function addPhoto(identity: Identity, plant: string, request: Reque
   if (file.size > maxPhotoBytes) error(413, 'Photos must be at most 15 MB.');
   const note = form.get('note') ?? '';
   const health = form.get('health') || null;
-  const today = photoToday();
+  const today = photoToday(identity.household.timezone);
   const takenOn = form.get('taken_on') || today;
   if (typeof note !== 'string' || note.length > 5000) error(422, 'Notes must be at most 5000 characters.');
   if (health !== null && !healthValues.some(value => value === health)) error(422, 'Choose a valid health value.');

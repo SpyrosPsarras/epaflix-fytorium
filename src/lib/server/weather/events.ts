@@ -1,19 +1,20 @@
 import type { ForecastDay } from '$lib/weather';
 import { rainRule } from '$lib/schedule/rules';
+import type { HouseholdZone } from '../auth';
 import { withTransaction } from '../db';
 import { now, calendarDate } from '../clock';
 import { effectiveCareProfiles } from '../care/catalogue';
 import { applicableHardiness } from './hardiness';
 import { recentRain } from './rain';
 
-export async function reconcileWeatherEvents(household: string) {
+export async function reconcileWeatherEvents({ id: household, timezone }: HouseholdZone) {
   await withTransaction(async (client) => {
     // Serialize event reconciliation with location changes, not external HTTP requests.
     await client.query('SELECT id FROM households WHERE id = $1 FOR UPDATE', [household]);
     const cache = await client.query("SELECT data FROM weather_cache WHERE household_id = $1 AND kind = 'forecast'", [household]);
     const days: ForecastDay[] = cache.rows[0]?.data ?? [];
     if (!days.length) { return; }
-    const today = calendarDate(now());
+    const today = calendarDate(now(), timezone);
     const forecast = days.filter(day => day.date >= today);
     const plants = await client.query("SELECT p.id, p.gbif_key, p.pot_type FROM plants p JOIN sites s ON s.id = p.site_id WHERE p.household_id = $1 AND p.status = 'active' AND s.location = 'outdoor'", [household]);
     const profiles = await effectiveCareProfiles(plants.rows.map(plant => plant.gbif_key), household, client);

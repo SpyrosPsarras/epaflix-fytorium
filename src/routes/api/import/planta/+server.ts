@@ -12,5 +12,5 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   checkOrigin(request);
   const input = await readJsonObject(request);
   if (typeof input.code !== 'string' || !input.code.trim() || input.code.length > 1000) error(422, 'Enter the one-time app code.');
-  return json(await stageImport(input.code.trim(), identity.household.id, identity.language));
+  return json(await stageImport(input.code.trim(), identity.household, identity.language));
 };

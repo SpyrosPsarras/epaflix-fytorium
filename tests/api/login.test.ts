@@ -45,7 +45,7 @@ test('an unknown subject cannot create another household or session', async () =
   expect(cookie).toBe('');
   const refused = await fetch(harness.base + '/auth/not-member');
   expect(refused.status).toBe(403);
-  expect(await refused.text()).toContain('Not a member');
+  expect(await refused.text()).toContain('Not a member. Ask the owner for an invite.');
   expect((await fetch(harness.base + '/api/me')).status).toBe(401);
 });
 

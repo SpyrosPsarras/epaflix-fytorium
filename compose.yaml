@@ -4,6 +4,7 @@ services:
     environment: &app-environment
       NODE_ENV: test
       FYTORIUM_TEST_CLOCK: "true"
+      NEW_HOUSEHOLDS: "true"
       DATABASE_URL: postgres://fytorium@postgres:5432/fytorium?sslmode=disable
       ORIGIN: http://app:3000
       OIDC_ISSUER: http://oidc:8080/default

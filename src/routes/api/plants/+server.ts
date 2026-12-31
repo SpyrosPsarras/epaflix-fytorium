@@ -31,7 +31,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   checkOrigin(request);
   const identity = locals.identity;
   const household = identity.household.id;
-  const input = await readPlant(request, household);
+  const input = await readPlant(request, identity.household);
   if (input instanceof Response) return input;
   const species = await chosenSpecies(input.search_id, input.gbif_key, household, input.confirmed);
   let id: string;

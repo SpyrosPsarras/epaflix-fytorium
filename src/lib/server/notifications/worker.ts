@@ -28,21 +28,28 @@ async function sendWeatherAlerts() {
 }
 export async function runPushWorkerOnce() {
   if (!config().vapidPublicKey && !fcmConfigured()) return;
+  const zones = await db().query('SELECT DISTINCT COALESCE(timezone, $1) AS timezone FROM households', [config().householdTimezone]);
+  for (const { timezone } of zones.rows) await sendDailyReminders(timezone);
+  await sendWeatherAlerts();
+  await sendCompletionNotices();
+}
+// Members whose household uses this zone, at its local time and date.
+async function sendDailyReminders(timezone: string) {
   const at = now();
-  const date = calendarDate(at);
-  const localTime = new Intl.DateTimeFormat('en-GB', { timeZone: config().householdTimezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
-  const { rows } = await db().query(`SELECT m.id, m.role, m.household_id, h.name FROM members m JOIN households h ON h.id = m.household_id
-    WHERE m.removed_at IS NULL AND m.reminders_enabled AND m.reminder_time <= $1
+  const date = calendarDate(at, timezone);
+  const localTime = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+  const { rows } = await db().query(`SELECT m.id, m.role, m.household_id, h.name, h.is_server FROM members m JOIN households h ON h.id = m.household_id
+    WHERE m.removed_at IS NULL AND m.reminders_enabled AND m.reminder_time <= $1 AND COALESCE(h.timezone, $5) = $6
     AND ${availableDeviceSql('m.id', '$3')}
     AND NOT EXISTS (SELECT 1 FROM daily_reminder_sends WHERE member_id = m.id AND local_date = $2::date
-      AND (sent_at IS NOT NULL OR claimed_until >= $3 OR attempts >= $4)) ORDER BY m.id`, [localTime, date, at, notificationAttemptLimit]);
+      AND (sent_at IS NOT NULL OR claimed_until >= $3 OR attempts >= $4)) ORDER BY m.id`, [localTime, date, at, notificationAttemptLimit, config().householdTimezone, timezone]);
   for (const member of rows) {
     try {
-      const identity: Identity = { language: 'en', member: { id: member.id, role: member.role }, household: { id: member.household_id, name: member.name } };
+      const identity: Identity = { language: 'en', member: { id: member.id, role: member.role }, household: { id: member.household_id, name: member.name, timezone, isServer: member.is_server } };
       const today = await listedTasks(identity, 'today');
       const tasks = Object.values(today.groups).flat().filter(task => !task.completed_event && task.status === 'due' && task.dueOn <= today.today);
       // Only this local day's summary may be claimed, never yesterday's missed reminder.
-      if (!tasks.length || today.today !== date || calendarDate(now()) !== date) continue;
+      if (!tasks.length || today.today !== date || calendarDate(now(), timezone) !== date) continue;
       const late = tasks.filter(task => task.status === 'due' && task.lateDays > 0).length;
       const names = [...new Set(tasks.map(task => task.plant_name))].slice(0, 3).map(name => name.slice(0, 60));
       await withNotificationLease({ kind: 'daily', memberId: member.id, key: date }, () => sendToMember(member.id, {
@@ -51,8 +58,6 @@ export async function runPushWorkerOnce() {
       }));
     } catch { console.error('Daily push failed for one member. Will retry after its lease.'); }
   }
-  await sendWeatherAlerts();
-  await sendCompletionNotices();
 }
 let started = false;
 export function startPushWorker() {

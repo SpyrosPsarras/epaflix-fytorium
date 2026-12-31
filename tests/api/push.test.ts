@@ -110,7 +110,6 @@ test('notification reads and writes refuse unauthenticated and wrong-origin acce
   }
   fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   // Membership has no invitation interface yet; only membership setup uses SQL.
-  await fixtureDb.query('DROP INDEX households_singleton');
   const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test push household') RETURNING id");
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-push-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   const other = await harness.login('synthetic-push-other');

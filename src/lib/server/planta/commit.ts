@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { error, isHttpError } from '@sveltejs/kit';
 import type { Identity } from '../auth';
 import { db, withTransaction } from '../db';
-import { config } from '../config';
 import { now, calendarDate } from '../clock';
 import { sanitiseImage } from '../images';
 import { removePhotos } from '../photo-storage';
@@ -15,7 +14,7 @@ import type { TaskType } from '$lib/schedule/engine';
 import { importNickname, namesAfterImport, staging, storedStaging, type PlantaNames, type StoredImportStaging } from './import';
 
 export async function commitImport(identity: Identity) {
-  const household = identity.household.id;
+  const { id: household, timezone } = identity.household;
   const rows = await storedStaging(household);
   if (rows.some(row => row.status === 'review')) error(422, 'Confirm a species or skip every plant before importing.');
   for (const candidate of rows.filter(row => row.status === 'confirmed')) {
@@ -53,7 +52,7 @@ export async function commitImport(identity: Identity) {
           return;
         }
         const fields = row.mapped;
-        for (const date of Object.values(fields.care)) if (date.length === 10 ? date > calendarDate(now()) : new Date(date).getTime() > now().getTime()) error(422, 'Planta supplied a future last care date.');
+        for (const date of Object.values(fields.care)) if (date.length === 10 ? date > calendarDate(now(), timezone) : new Date(date).getTime() > now().getTime()) error(422, 'Planta supplied a future last care date.');
         const site = await client.query('SELECT id FROM sites WHERE household_id = $1 AND lower(btrim(name)) = lower($2) ORDER BY created_at, id LIMIT 1', [household, fields.site_name]);
         let siteId = site.rows[0]?.id;
         if (!siteId) {
@@ -79,7 +78,7 @@ export async function commitImport(identity: Identity) {
             VALUES ($1,$2,$3,'completed',CASE WHEN length($4::text) = 10 THEN $4::date::timestamp AT TIME ZONE $7 ELSE $4::timestamptz END,$5,'Planta import',$6,NULL,'planta',$8)
             ON CONFLICT (household_id, plant_id, task_type) WHERE source = 'planta' DO UPDATE SET occurred_at = EXCLUDED.occurred_at, due_on = EXCLUDED.due_on
             WHERE care_events.occurred_at <> EXCLUDED.occurred_at`,
-            [household, plantId, task, date, identity.member.id, randomUUID(), config().householdTimezone, due[task as TaskType]]);
+            [household, plantId, task, date, identity.member.id, randomUUID(), timezone, due[task as TaskType]]);
         }
         if (original && thumb && !plant.rows[0].planta_cover_imported) {
           const photoId = randomUUID();
@@ -87,7 +86,7 @@ export async function commitImport(identity: Identity) {
           photoKeys.push(prefix + '-original.jpg', prefix + '-thumb.jpg');
           await storePhotoPair(photoKeys, original, thumb);
           await client.query('UPDATE photo_updates SET is_cover = false WHERE plant_id = $1 AND household_id = $2 AND is_cover', [plantId, household]);
-          const today = calendarDate(now());
+          const today = calendarDate(now(), timezone);
           await client.query(`INSERT INTO photo_updates (id, household_id, plant_id, original_key, thumb_key, taken_on, validated_on, created_by, created_at, is_cover, source)
             VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,true,'planta')`, [photoId, household, plantId, ...photoKeys, today, identity.member.id, now()]);
           await client.query('UPDATE plants SET planta_cover_imported = true WHERE id = $1 AND household_id = $2', [plantId, household]);

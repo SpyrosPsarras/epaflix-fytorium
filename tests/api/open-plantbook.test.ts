@@ -137,7 +137,6 @@ test('match retries and unmatched list refuse unauthenticated, foreign-household
   expect((await fetch(harness.base + '/api/species/910100/care/retry-match', { method: 'POST', headers: { cookie, origin: 'https://wrong.invalid' } })).status).toBe(403);
   const pool = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   try {
-    await pool.query('DROP INDEX households_singleton');
     const other = await pool.query("INSERT INTO households (name) VALUES ('Test other sensor household') RETURNING id");
     await pool.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-sensor-other', 'owner' FROM members LIMIT 1", [other.rows[0].id]);
     const foreign = await harness.login('synthetic-sensor-other');
