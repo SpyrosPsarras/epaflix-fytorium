@@ -53,7 +53,7 @@ test('HTTPS callback deletes invite and login cookies with their creation attrib
     const creation = vi.mocked(cookies.set).mock.calls.find(([cookieName]) => cookieName === name)![2];
     expect(deletionOptions).toEqual({ ...creation, maxAge: 0 });
   }
-  expect(cookies.set).toHaveBeenCalledWith('fytorium_session', expect.any(String), { ...deletionOptions, maxAge: 7 * 24 * 60 * 60 });
+  expect(cookies.set).toHaveBeenCalledWith('fytorium_session', expect.any(String), { ...deletionOptions, maxAge: 90 * 24 * 60 * 60 });
 
   const sessionCreation = vi.mocked(cookies.set).mock.calls.find(([name]) => name === 'fytorium_session')![2];
   vi.mocked(cookies.delete).mockClear();

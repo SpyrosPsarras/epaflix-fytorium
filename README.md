@@ -31,9 +31,9 @@ API tests run real migrations and a synthetic OIDC provider, including PKCE and 
 ./scripts/stack down
 ```
 
-Tests install dependencies in Docker, then run in the matching official Playwright image with a Pixel 7 touch viewport. Screenshots, video and traces go to the gitignored `test-artifacts/` folder on failure. `--screenshots`, or `PLAYWRIGHT_KEEP_ARTIFACTS=1`, keeps all three for passing tests too. Pass a test filename to run one scenario.
+Tests install dependencies in Docker, then run in the matching official Playwright image with a Pixel 7 touch viewport. `tests/browser/iphone.spec.ts` runs in WebKit with an iPhone 13 viewport instead. Pass `--project=iphone` or `--project=pixel-7` to run one of them. Screenshots, video and traces go to the gitignored `test-artifacts/` folder on failure. `--screenshots`, or `PLAYWRIGHT_KEEP_ARTIFACTS=1`, keeps all three for passing tests too. Pass a test filename to run one scenario.
 
-The stack has no host ports by default. `STACK_APP_PORT=3000 ./scripts/stack up` opts into an app port for HTTP inspection. Browser login runs inside the stack, where both the app and browser resolve `http://oidc:8080/default`. Chromium treats `http://app:3000` as secure for the service worker assertion, without changing the deployment config.
+The stack has no host ports by default. `STACK_APP_PORT=3000 ./scripts/stack up` opts into an app port for HTTP inspection. Browser login runs inside the stack, where both the app and browser resolve `http://oidc:8080/default`. Chromium treats `http://app:3000` as secure for the service worker assertion, without changing the deployment config. The iPhone tests use a second app container, `http://iphone-app:3000`, with its own database. WebKit refuses cookies for the host `app` because `.app` is a public top-level domain.
 
 The clock endpoint `/__test/clock` accepts JSON `{"action":"set","at":"2030-01-01T00:00:00Z"}`, `{"action":"advance","milliseconds":86400000}` or `{"action":"reset"}`. GET reads the current time. It requires both `FYTORIUM_TEST_CLOCK=true` and `NODE_ENV=test`, and production refuses that switch. Server code uses `src/lib/server/clock.ts`; OIDC signature timestamps still use the provider's real clock.
 
@@ -158,7 +158,7 @@ Unknown, non-numeric, non-finite, reversed or out-of-range values are omitted fi
 
 Runtime config: `GBIF_BASE_URL` defaults to `https://api.gbif.org/v1/`; tests override it with an in-process fake or the Compose alias `gbif`. Other config: `HOUSEHOLD_TIMEZONE`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL` and `ORIGIN`. Register `/auth/callback` at the provider and set `ORIGIN` to the public app URL. Inject secrets at runtime. Use HTTPS for secure session cookies and PWA installation. `OIDC_ALLOW_INSECURE_HTTP=true` is for the test provider only, never deployment.
 
-The first login becomes the owner of the server's household. Other accounts need an invite, unless `NEW_HOUSEHOLDS` is on; see Several households. Sessions expire after seven days. `/healthz` checks Postgres; `/metrics` exposes Prometheus metrics. Neither operational endpoint requires login; restrict them at the ingress.
+The first login becomes the owner of the server's household. Other accounts need an invite, unless `NEW_HOUSEHOLDS` is on; see Several households. Web sessions expire after 90 days without use, like app devices. Use renews the session and its cookie at most once a day. `/healthz` checks Postgres; `/metrics` exposes Prometheus metrics. Neither operational endpoint requires login; restrict them at the ingress.
 
 Dbmate applies the timestamped SQL migrations in `migrations/` before the HTTP listener starts. Set `sslmode` in `DATABASE_URL`, such as `require` for deployment or `disable` for a disposable local database. Regenerate the PNG icons with `./scripts/container icons` after changing `assets/icon.svg`.
 
@@ -274,6 +274,24 @@ Pot size is a positive whole number of cm, otherwise null. Planta exposes site.n
 The first imported cover uses the URL Planta returned. Downloads require HTTPS, refuse redirects and credentials, cap bytes at 15 MB, and time out after five seconds including DNS. All resolved addresses must be public; the request pins one validated address to prevent DNS rebinding. The shared `sanitiseImage` path applies orientation and removes EXIF/GPS before storing JPEG original and thumbnail as a cover photo update. A plant remembers a successful cover import. Later fetches neither download it again nor replace an owner-selected cover, even if the imported photo was deleted. Downloads and decoding happen before the household transaction begins. A download or decode failure imports the plant without a cover and retains a credential-free reason in staging and review. A fresh fetch can retry an unsuccessful cover. The staging response exposes only `has_cover`, never the potentially signed URL.
 
 `PLANTA_TEST_IMAGE_ORIGIN` permits one synthetic image origin's private address and self-signed certificate for both Planta covers and GBIF reference photos, only with NODE_ENV=test and FYTORIUM_TEST_CLOCK=true. Production refuses the setting. Compose uses WireMock's built-in HTTPS listener; API tests use an in-process fake Planta and a disposable HTTPS image host with synthetic GPS-tagged images. `tests/api/planta.test.ts` covers retries, resumability, sanitisation, SSRF, review, schedules, mapping, owner edits and access refusals. `tests/browser/planta.spec.ts` covers the code, fuzzy confirmation, commit, cover and due dates at the phone viewport.
+
+## Install on iPhone or iPad
+
+There is no App Store version. Open the site in Safari, tap Share, then Add to Home Screen. Open Fytorium from the new icon and log in there if it asks.
+
+- Notifications need iOS 16.4 or later and work only when Fytorium is opened from the icon, not in a Safari tab. Home and My notifications explain this in a tab. The Home hint can be dismissed for that browser.
+- Fytorium needs a connection. It has no offline mode.
+- When the web session expires, the app asks for login again. Notifications keep arriving on an enabled device.
+
+WebKit tests do not replace a real iPhone. Check these on one before a release that touches install, login, photos or notifications:
+
+- [ ] Add Fytorium to the home screen. The icon has no black corners and opens without the Safari bars.
+- [ ] Log in. The login page returns to the app, not to Safari.
+- [ ] Take a photo with the camera, and choose one from the photo library.
+- [ ] Tap Done on a task, then Undo.
+- [ ] In My notifications, enable notifications and allow them when iOS asks.
+- [ ] Send a test notification. It arrives.
+- [ ] Tap the notification. It opens Today.
 
 ## Web Push notifications
 

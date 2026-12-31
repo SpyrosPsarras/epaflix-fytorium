@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
   import FeedSettings from '$lib/FeedSettings.svelte';
+  import { iosMode, type IosMode } from '$lib/ios';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
   let reminderTime = $state('09:00');
@@ -10,6 +11,12 @@
   let busy = $state(false);
   let message = $state('');
   let failure = $state('');
+  let ios = $state<IosMode>(null);
+  let webPush = $state(true);
+  $effect(() => {
+    ios = iosMode(navigator);
+    webPush = 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
+  });
   $effect(() => {
     reminderTime = data.settings.reminder_time;
     reminders = data.settings.reminders_enabled;
@@ -34,7 +41,7 @@
   function enable() {
     // Permission is requested only inside this button's click, never on page load.
     return act(async () => {
-      if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) throw new Error('This browser does not support Web Push. Use HTTPS and a supported browser.');
+      if (!webPush) throw new Error('This browser does not support Web Push. Use HTTPS and a supported browser.');
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('Notifications were not allowed. Change this site’s browser permission to try again.');
       const { publicKey } = await call('key', 'GET');
@@ -97,7 +104,19 @@
 </section>
 <section>
   <h2>Devices</h2>
-  <button disabled={busy || !data.configured} onclick={enable}>Enable notifications on this device</button>
+  {#if ios === 'tab'}
+    <p>On iPhone and iPad, notifications work only when you open Fytorium from the home screen.</p>
+    <ol>
+      <li>Open this page in Safari.</li>
+      <li>Tap Share, then Add to Home Screen.</li>
+      <li>Open Fytorium from the new icon and come back to this page.</li>
+    </ol>
+    <p>Notifications need iOS 16.4 or later.</p>
+  {:else if ios === 'home-screen' && !webPush}
+    <p>Notifications need iOS 16.4 or later. Update iOS, then open Fytorium from the home screen again.</p>
+  {:else}
+    <button disabled={busy || !data.configured} onclick={enable}>Enable notifications on this device</button>
+  {/if}
   <button disabled={busy || !data.configured || !data.devices.length} onclick={sendTest}>Send test notification</button>
   {#if !data.devices.length}<p>No devices enabled.</p>{/if}
   <ul>
@@ -113,7 +132,7 @@
   label { display: flex; align-items: center; gap: .5rem; margin: .75rem 0; }
   input[type=checkbox] { width: auto; }
   input[type=time] { width: 8rem; }
-  li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0; }
-  li span { overflow-wrap: anywhere; flex: 1; min-width: 0; }
+  ul li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0; }
+  ul li span { overflow-wrap: anywhere; flex: 1; min-width: 0; }
   ul { padding: 0; }
 </style>
