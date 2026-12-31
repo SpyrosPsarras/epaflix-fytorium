@@ -155,7 +155,7 @@ export async function identity(cookies: Cookies, request?: Request): Promise<Ide
   if (!row) { cookies.delete(SESSION_COOKIE, cookieOptions(0)); return null; }
   const expires = new Date(time.getTime() + SESSION_SECONDS * 1000);
   if (expires.getTime() - row.expires_at.getTime() >= SESSION_RENEW_MS) {
-    const renewed = await db().query('UPDATE sessions SET expires_at = $2 WHERE token_hash = $1', [hash(token), expires]);
+    const renewed = await db().query('UPDATE sessions SET expires_at = $2 WHERE token_hash = $1 AND expires_at = $3', [hash(token), expires, row.expires_at]);
     if (renewed.rowCount) cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_SECONDS));
   }
   return { language: requestLanguage(request?.headers.get('accept-language') ?? null), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name } };

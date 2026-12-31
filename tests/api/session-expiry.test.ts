@@ -15,9 +15,11 @@ test('use keeps a web session for 90 more days, and 90 idle days end it', async 
   expect(sessionCookie(await owner.request('/api/me'))).toBeUndefined();
 
   await clock({ action: 'advance', milliseconds: 80 * day });
-  const renewed = await owner.request('/api/me');
-  expect(renewed.status).toBe(200);
-  const cookie = sessionCookie(renewed);
+  const responses = await Promise.all(Array.from({ length: 5 }, () => owner.request('/api/me')));
+  expect(responses.map(response => response.status)).toEqual([200, 200, 200, 200, 200]);
+  const renewals = responses.map(sessionCookie).filter(Boolean);
+  expect(renewals).toHaveLength(1);
+  const cookie = renewals[0];
   expect(cookie?.split(';')[0]).toBe(owner.cookie);
   for (const attribute of ['Max-Age=7776000', 'HttpOnly', 'SameSite=Lax', 'Path=/']) expect(cookie).toContain(attribute);
   expect(sessionCookie(await owner.request('/api/me'))).toBeUndefined();
