@@ -1,7 +1,7 @@
 services:
-  app:
+  app: &app
     build: .
-    environment:
+    environment: &app-environment
       NODE_ENV: test
       FYTORIUM_TEST_CLOCK: "true"
       DATABASE_URL: postgres://fytorium@postgres:5432/fytorium?sslmode=disable
@@ -53,6 +53,16 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+
+  # .app is a public suffix, so WebKit refuses cookies for the host "app". The iPhone tests use this host and their own database.
+  iphone-app:
+    <<: *app
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgres://fytorium@postgres:5432/fytorium_iphone?sslmode=disable
+      ORIGIN: http://iphone-app:3000
+      OIDC_REDIRECT_URL: http://iphone-app:3000/auth/callback
+    command: [sh, -c, dbmate --wait --no-dump-schema --migrations-dir migrations up && exec node scripts/start.mjs]
 
   postgres:
     image: postgres:17-alpine
@@ -127,4 +137,6 @@ services:
     command: [./node_modules/.bin/playwright, test]
     depends_on:
       app:
+        condition: service_healthy
+      iphone-app:
         condition: service_healthy
