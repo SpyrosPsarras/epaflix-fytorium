@@ -188,7 +188,7 @@ export async function bearerIdentity(request: Request): Promise<Identity | null>
     // Access first-use and refresh rotation must share the device lock.
     await client.query('SELECT id FROM app_devices WHERE id = $1 FOR UPDATE', [pending.device_id]);
     const time = now();
-    const row = (await client.query(`SELECT d.id AS device_id, d.last_used_at, t.refresh_hash, m.id AS member_id, m.role, h.id AS household_id, h.name, COALESCE(h.timezone, $3) AS timezone
+    const row = (await client.query(`SELECT d.id AS device_id, d.last_used_at, t.refresh_hash, m.id AS member_id, m.role, h.id AS household_id, h.name, COALESCE(h.timezone, $3) AS timezone, h.is_server
       FROM app_access_tokens t JOIN app_devices d ON d.id = t.device_id
       JOIN members m ON m.id = d.member_id JOIN households h ON h.id = m.household_id
       WHERE t.token_hash = $1 AND t.expires_at > $2 AND d.revoked_at IS NULL AND m.removed_at IS NULL`,
@@ -198,6 +198,6 @@ export async function bearerIdentity(request: Request): Promise<Identity | null>
       [row.refresh_hash, time]);
     await recordUse(client, row.device_id, row.last_used_at, time);
     bearerDevices.set(request, row.device_id);
-    return { language: requestLanguage(request.headers.get('accept-language')), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name, timezone: row.timezone } };
+    return { language: requestLanguage(request.headers.get('accept-language')), member: { id: row.member_id, role: row.role }, household: { id: row.household_id, name: row.name, timezone: row.timezone, isServer: row.is_server } };
   });
 }

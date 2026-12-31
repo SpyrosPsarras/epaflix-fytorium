@@ -7,13 +7,27 @@ vi.mock('../../src/lib/server/config', () => ({ config: () => ({}) }));
 afterEach(() => vi.restoreAllMocks());
 
 test.each(['owner', 'family', 'sitter', null] as const)('unlisted pages and non-API handlers refuse %s with 404 and name the missing route', async role => {
-  const identity: Identity | null = role ? { language: 'en', member: { id: 'synthetic-member', role }, household: { id: 'synthetic-household', name: 'Test household', timezone: 'Europe/Oslo' } } : null;
+  const identity: Identity | null = role ? { language: 'en', member: { id: 'synthetic-member', role }, household: { id: 'synthetic-household', name: 'Test household', timezone: 'Europe/Oslo', isServer: true } } : null;
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
   for (const route of ['/export', '/api/export']) {
     for (const method of ['GET', 'HEAD', 'POST']) {
       await expect(authorizeRoute(identity, route, method, {})).rejects.toMatchObject({ status: 404 });
       expect(warning).toHaveBeenLastCalledWith(expect.stringContaining(route));
     }
+  }
+});
+
+test.each([
+  ['owner', true, null], ['family', true, null], ['sitter', true, 'An owner or family member is required'],
+  ['owner', false, "Species names are shared by the whole server. Only the server's household can change them."],
+  ['family', false, "Species names are shared by the whole server. Only the server's household can change them."],
+  ['sitter', false, 'An owner or family member is required'],
+] as const)('species names for %s with server household %s', async (role, isServer, refusal) => {
+  const identity: Identity = { language: 'en', member: { id: 'synthetic-member', role }, household: { id: 'synthetic-household', name: 'Test household', timezone: 'Europe/Oslo', isServer } };
+  for (const [route, method] of [['/api/species/[gbifKey]/names', 'POST'], ['/api/species/[gbifKey]/names/[id]', 'DELETE']]) {
+    const result = authorizeRoute(identity, route, method, {});
+    if (refusal) await expect(result).rejects.toMatchObject({ status: 403, body: { message: refusal } });
+    else await expect(result).resolves.toBeUndefined();
   }
 });
 

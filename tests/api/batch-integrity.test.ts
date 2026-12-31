@@ -64,10 +64,7 @@ test('care action integrity rejects foreign plants and rain aliases targeting a 
   const db = new pg.Client({ connectionString: harness.postgres.getConnectionUri() });
   await db.connect();
   let foreign: string | undefined;
-  let dropped = false;
   try {
-    await db.query('DROP INDEX households_singleton');
-    dropped = true;
     foreign = (await db.query("INSERT INTO households (name) VALUES ('Synthetic foreign batch household') RETURNING id")).rows[0].id;
     await expect(db.query("INSERT INTO care_actions (request_id, household_id, plant_id, action) VALUES ($1,$2,$3,'complete-all')", [randomUUID(), foreign, plant.id])).rejects.toMatchObject({ code: '23503' });
     await expect(db.query("INSERT INTO care_actions (request_id, household_id, action, batch_id) VALUES ($1,$2,'rain',$3)", [randomUUID(), plant.household_id, key])).rejects.toMatchObject({ code: '23503', constraint: 'care_actions_rain_alias_target' });
@@ -75,10 +72,7 @@ test('care action integrity rejects foreign plants and rain aliases targeting a 
     expect(await (await request(`/api/plants/${plant.id}/history`)).json()).toEqual(history);
   } finally {
     try { if (foreign) await db.query('DELETE FROM households WHERE id = $1', [foreign]); }
-    finally {
-      try { if (dropped) await db.query('CREATE UNIQUE INDEX households_singleton ON households ((true))'); }
-      finally { await db.end(); }
-    }
+    finally { await db.end(); }
   }
 });
 test('complete-type migration preserves plant scoping and refuses rollback over retained batches', async () => {

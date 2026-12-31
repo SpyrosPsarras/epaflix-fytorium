@@ -232,7 +232,6 @@ afterAll(async () => { if (fixtureDb) await fixtureDb.end(); });
 test('plants and search choices cannot cross household boundaries', async () => {
   fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   // Household invitations have no API yet. SQL sets up membership only; sites and plants use HTTP.
-  await fixtureDb.query('DROP INDEX households_singleton');
   const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test second household') RETURNING id");
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-second-owner', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   const other = await harness.login('synthetic-second-owner');

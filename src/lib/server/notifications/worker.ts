@@ -38,14 +38,14 @@ async function sendDailyReminders(timezone: string) {
   const at = now();
   const date = calendarDate(at, timezone);
   const localTime = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
-  const { rows } = await db().query(`SELECT m.id, m.role, m.household_id, h.name FROM members m JOIN households h ON h.id = m.household_id
+  const { rows } = await db().query(`SELECT m.id, m.role, m.household_id, h.name, h.is_server FROM members m JOIN households h ON h.id = m.household_id
     WHERE m.removed_at IS NULL AND m.reminders_enabled AND m.reminder_time <= $1 AND COALESCE(h.timezone, $5) = $6
     AND ${availableDeviceSql('m.id', '$3')}
     AND NOT EXISTS (SELECT 1 FROM daily_reminder_sends WHERE member_id = m.id AND local_date = $2::date
       AND (sent_at IS NOT NULL OR claimed_until >= $3 OR attempts >= $4)) ORDER BY m.id`, [localTime, date, at, notificationAttemptLimit, config().householdTimezone, timezone]);
   for (const member of rows) {
     try {
-      const identity: Identity = { language: 'en', member: { id: member.id, role: member.role }, household: { id: member.household_id, name: member.name, timezone } };
+      const identity: Identity = { language: 'en', member: { id: member.id, role: member.role }, household: { id: member.household_id, name: member.name, timezone, isServer: member.is_server } };
       const today = await listedTasks(identity, 'today');
       const tasks = Object.values(today.groups).flat().filter(task => !task.completed_event && task.status === 'due' && task.dueOn <= today.today);
       // Only this local day's summary may be claimed, never yesterday's missed reminder.

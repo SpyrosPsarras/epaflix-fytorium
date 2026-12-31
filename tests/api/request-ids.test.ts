@@ -20,10 +20,7 @@ test('care-event request ids are household-scoped while cross-household command 
   const database = new pg.Client({ connectionString: harness.postgres.getConnectionUri() });
   await database.connect();
   let foreign: string | undefined;
-  let dropped = false;
   try {
-    await database.query('DROP INDEX households_singleton');
-    dropped = true;
     foreign = (await database.query("INSERT INTO households (name) VALUES ('Synthetic request household') RETURNING id")).rows[0].id;
     await database.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-request-other', 'owner' FROM members LIMIT 1", [foreign]);
     const foreignSite = (await database.query(`INSERT INTO sites (household_id, name, location, light, humidity, grow_light, draft)
@@ -49,9 +46,6 @@ test('care-event request ids are household-scoped while cross-household command 
         await database.query('DELETE FROM members WHERE household_id = $1', [foreign]);
         await database.query('DELETE FROM households WHERE id = $1', [foreign]);
       }
-    } finally {
-      try { if (dropped) await database.query('CREATE UNIQUE INDEX households_singleton ON households ((true))'); }
-      finally { await database.end(); }
-    }
+    } finally { await database.end(); }
   }
 });

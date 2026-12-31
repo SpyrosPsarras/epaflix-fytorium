@@ -358,7 +358,6 @@ test('new views, settings and care commands refuse unauthenticated and cross-hou
     [`/api/plants/${plantId}/repot`, 'POST', { ...newPot, request_id: randomUUID() }],
   ] as const;
   for (const [path, method, body] of paths) for (const cookie of ['', 'fytorium_session=invalid']) expect((await request(path, method, body, cookie)).status).toBe(401);
-  await fixtureDb!.query('DROP INDEX households_singleton');
   const household = await fixtureDb!.query("INSERT INTO households (name) VALUES ('Test other handling household') RETURNING id");
   await fixtureDb!.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-handling-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   const other = await harness.login('synthetic-handling-other');

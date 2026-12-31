@@ -190,7 +190,6 @@ test('refuses anonymous, cross-origin and cross-household lifecycle operations a
   const fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   try {
     // Membership has no invitation API on this base. All lifecycle operations use HTTP.
-    await fixtureDb.query('DROP INDEX households_singleton');
     const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test lifecycle other household') RETURNING id");
     await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-lifecycle-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   } finally { await fixtureDb.end(); }

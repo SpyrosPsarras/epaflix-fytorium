@@ -119,7 +119,6 @@ test('an email-only login is shown as the acting member in care history', async 
 test('tasks, event history, completion and undo cannot cross households, even with a known request key', async () => {
   fixtureDb = new pg.Pool({ connectionString: harness.postgres.getConnectionUri() });
   // Invitations have no API yet. SQL supplies membership; all care and plants use HTTP.
-  await fixtureDb.query('DROP INDEX households_singleton');
   const household = await fixtureDb.query("INSERT INTO households (name) VALUES ('Test care household') RETURNING id");
   await fixtureDb.query("INSERT INTO members (household_id, issuer, subject, role) SELECT $1, issuer, 'synthetic-care-other', 'owner' FROM members LIMIT 1", [household.rows[0].id]);
   const other = await harness.login('synthetic-care-other');
