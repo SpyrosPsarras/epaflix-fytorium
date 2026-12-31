@@ -28,6 +28,7 @@ const expectations: Record<string, Record<string, number[]>> = {
   '/api/household/members/[id]': { PUT: ownerOnly(404), DELETE: ownerOnly(404) },
   '/api/household/location': { GET: edit(200), PUT: ownerOnly(422) },
   '/api/household/location/search': { GET: ownerOnly(422) },
+  '/api/household/timezone': { PUT: ownerOnly(422) },
   '/api/identification': { GET: edit(200), POST: edit(400) },
   '/api/import/planta': { GET: ownerOnly(200), POST: ownerOnly(422) },
   '/api/import/planta/[id]': { PUT: ownerOnly(404) },

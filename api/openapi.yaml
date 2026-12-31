@@ -2712,6 +2712,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/household/timezone:
+    put:
+      operationId: put_api_household_timezone
+      summary: PUT /api/household/timezone
+      description: Owner only. Sets the IANA time zone for the household's dates, forecast and reminders. A change discards the cached forecast and resolves open weather events. An unknown zone gives 422.
+      responses:
+        "200":
+          description: JSON response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdTimezone"
+        "426":
+          description: X-App-Version is invalid or below MIN_APP_VERSION. Requests without this header are never refused.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateRequired"
+        default:
+          description: Login, authorization, input, conflict, rate-limit or server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      parameters:
+        - name: X-App-Version
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdTimezone"
   /api/feed/settings:
     get:
       operationId: get_api_feed_settings
@@ -4904,6 +4940,15 @@ components:
             - type: "null"
       required:
         - location
+      additionalProperties: false
+    HouseholdTimezone:
+      type: object
+      properties:
+        timezone:
+          type: string
+          description: IANA time zone name, such as Europe/Athens.
+      required:
+        - timezone
       additionalProperties: false
     Member:
       type: object
