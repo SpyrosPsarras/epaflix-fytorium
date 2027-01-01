@@ -1,0 +1,23 @@
+name: Browser gate (temporary, never merge)
+on:
+  push:
+    branches: ['test/browser-gate-**']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: ./scripts/container install --frozen-lockfile
+      - run: ./scripts/stack up
+      - run: ./scripts/stack test --screenshots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: screenshots
+          path: test-artifacts/**/*.png
+          retention-days: 7
