@@ -181,11 +181,11 @@ finish() {
 
 # ──────────────────────────────────────────────────────────────────────────
 # ──────────────────────────────────────────────────────────────────────────
-# STAGES: Firebase project for Fytorium Android push (epaflix-fytorium#34)
+# STAGES: Firebase project for Fytorium Android push (fytorium#34)
 # ──────────────────────────────────────────────────────────────────────────
 TOTAL_STAGES=6
 ENV_FILE=/dev/null
-REPO=SpyrosPsarras/epaflix-fytorium
+REPO=SpyrosPsarras/fytorium
 PKG=com.epaflix.fytorium
 VAULT_PATH="/Fytorium/fytorium - firebase"
 
@@ -261,7 +261,7 @@ stage "Store both files in Vaultwarden and GitHub"
 say "Vaultwarden item: ${VAULT_PATH} (both files as attachments)."
 say "GitHub secret on ${REPO}: GOOGLE_SERVICES_JSON (raw JSON, not base64)."
 if confirm "Store them now?"; then
-  python3 -c 'import json,sys; print(json.dumps({"path": sys.argv[1], "username": sys.argv[2], "url": "https://console.firebase.google.com/project/"+sys.argv[2], "notes": "Firebase project for Fytorium Android push. Attachments: google-services.json (app config, also GitHub secret GOOGLE_SERVICES_JSON on SpyrosPsarras/epaflix-fytorium) and fcm-service-account.json (server FCM key; SOPS in 2-k3s/25.fytorium)."}))' "$VAULT_PATH" "$FIREBASE_PROJECT_ID" | hub vault_add || { warn "Vaultwarden item was not saved. Downloads retained."; exit 1; }
+  python3 -c 'import json,sys; print(json.dumps({"path": sys.argv[1], "username": sys.argv[2], "url": "https://console.firebase.google.com/project/"+sys.argv[2], "notes": "Firebase project for Fytorium Android push. Attachments: google-services.json (app config, also GitHub secret GOOGLE_SERVICES_JSON on SpyrosPsarras/fytorium) and fcm-service-account.json (server FCM key; SOPS in 2-k3s/25.fytorium)."}))' "$VAULT_PATH" "$FIREBASE_PROJECT_ID" | hub vault_add || { warn "Vaultwarden item was not saved. Downloads retained."; exit 1; }
   printf '  %s✓ created%s %s\n' "$GREEN" "$RESET" "$VAULT_PATH"
   for pair in "google-services.json:$GS_PATH" "fcm-service-account.json:$SA_PATH"; do
     python3 -c 'import base64,json,sys; print(json.dumps({"path": sys.argv[1], "filename": sys.argv[2], "content_b64": base64.b64encode(open(sys.argv[3],"rb").read()).decode()}))' "$VAULT_PATH" "${pair%%:*}" "${pair#*:}" | hub vault_attach || { warn "Vaultwarden attachment was not saved. Downloads retained."; exit 1; }

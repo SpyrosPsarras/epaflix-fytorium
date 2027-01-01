@@ -35,7 +35,7 @@ class PlantaScreenTest {
     @get:Rule val compose = createComposeRule()
     private val candidate = parseSpeciesSearch("""{"search_id":"search-one","candidates":[$importCandidate]}""").candidates.single()
     private val row = ImportRow("staging-one", "Synthetic imported fern", "Testoria neblosa", "Synthetic nook", "Invented stripe",
-        "terracotta", "18", "cactus", mapOf("water" to "2026-06-01"), "review", "pending", null, null, listOf(candidate), null, false, true)
+        "terracotta", "18", "cactus", mapOf("water" to "${java.time.LocalDate.now().year}-06-01"), "review", "pending", null, null, listOf(candidate), null, false, true)
     // W5b-P23: the import bar names what is left to choose, and Import explains instead of acting until it is chosen.
     @Test fun theImportBarExplainsWhyImportIsBlocked() {
         val receipts = mutableListOf<String>()

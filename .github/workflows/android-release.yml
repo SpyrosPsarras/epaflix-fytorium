@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.event_name == 'push' && github.repository == 'SpyrosPsarras/epaflix-fytorium' && startsWith(github.ref, 'refs/tags/android-v')
+    if: github.event_name == 'push' && github.repository == 'SpyrosPsarras/fytorium' && startsWith(github.ref, 'refs/tags/android-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write

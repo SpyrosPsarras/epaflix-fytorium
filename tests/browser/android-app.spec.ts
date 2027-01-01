@@ -5,8 +5,8 @@ import { logIn } from './helpers/login';
 test('every role can find Android releases and Obtainium in personal settings', async ({ page, browser }, testInfo) => {
   const checkLinks = async (member: Page) => {
     await member.goto('/settings/notifications');
-    await expect(member.getByRole('link', { name: 'Get the Android app', exact: true })).toHaveAttribute('href', 'https://github.com/SpyrosPsarras/epaflix-fytorium/releases');
-    await expect(member.getByRole('link', { name: 'Set up Obtainium', exact: true })).toHaveAttribute('href', 'https://github.com/SpyrosPsarras/epaflix-fytorium/blob/main/android/README.md#obtainium');
+    await expect(member.getByRole('link', { name: 'Get the Android app', exact: true })).toHaveAttribute('href', 'https://github.com/SpyrosPsarras/fytorium/releases');
+    await expect(member.getByRole('link', { name: 'Set up Obtainium', exact: true })).toHaveAttribute('href', 'https://github.com/SpyrosPsarras/fytorium/blob/main/android/README.md#obtainium');
   };
   await logIn(page, 'synthetic-browser-owner');
   await checkLinks(page);

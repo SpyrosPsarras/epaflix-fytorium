@@ -47,9 +47,9 @@ jobs:
           push: true
           build-args: SERVER_VERSION=${{ github.sha }}
           tags: |
-            ghcr.io/spyrospsarras/epaflix-fytorium:${{ github.sha }}
-            ghcr.io/spyrospsarras/epaflix-fytorium:latest
+            ghcr.io/spyrospsarras/fytorium:${{ github.sha }}
+            ghcr.io/spyrospsarras/fytorium:latest
       - name: Report image digest
         env:
           DIGEST: ${{ steps.publish.outputs.digest }}
-        run: echo "ghcr.io/spyrospsarras/epaflix-fytorium@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "ghcr.io/spyrospsarras/fytorium@$DIGEST" >> "$GITHUB_STEP_SUMMARY"

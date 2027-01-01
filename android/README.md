@@ -238,7 +238,7 @@ Plant detail JSON snapshots now also preserve complete attributes, care settings
 
 ## Android releases
 
-Only tag pushes matching `android-vX.Y.Z` on `SpyrosPsarras/epaflix-fytorium` can run the release job. Pull requests and forks cannot sign or publish. Actions are SHA-pinned. Only that job has `contents: write`; checkout does not persist the token.
+Only tag pushes matching `android-vX.Y.Z` on `SpyrosPsarras/fytorium` can run the release job. Pull requests and forks cannot sign or publish. Actions are SHA-pinned. Only that job has `contents: write`; checkout does not persist the token.
 
 The tag supplies `versionName = X.Y.Z` and `versionCode = X*10000 + Y*100 + Z`. Components have no leading zeroes, Y and Z are at most 99, and versionCode must be 1 through 2100000000. CI queries all published Android releases, including prereleases, and refuses a code equal to or lower than any published code. Drafts do not count. Missing permissions or a failed query stop the job.
 
@@ -266,7 +266,7 @@ The Docker-only dry run validates the tag, generates a one-day throwaway PKCS12 
 
 ## Obtainium
 
-1. Install Obtainium from its [GitHub releases](https://github.com/ImranR98/Obtainium/releases), then add an app with the GitHub repository as its source: `https://github.com/SpyrosPsarras/epaflix-fytorium`.
+1. Install Obtainium from its [GitHub releases](https://github.com/ImranR98/Obtainium/releases), then add an app with the GitHub repository as its source: `https://github.com/SpyrosPsarras/fytorium`.
 2. Leave **Include prereleases** off.
 3. Set the APK filter regex to `fytorium-.*\.apk` so Obtainium selects only the Android release asset.
 4. Obtainium does not show the signing certificate. Install [AppVerifier](https://github.com/soupslurpr/AppVerifier), then share or select the app in AppVerifier. Compare its signing certificate SHA-256 with the production fingerprint above. If checking an installed Fytorium app, do not open it or log in until the fingerprint matches. Allow Obtainium to check GitHub for updates only after verification.
