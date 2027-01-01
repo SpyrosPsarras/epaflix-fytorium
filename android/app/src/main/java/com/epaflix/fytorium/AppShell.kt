@@ -66,7 +66,7 @@ private fun allowed(route: String, role: Role?) = when {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable fun AppShell(loggedIn: Boolean, updateRequired: Boolean, busy: Boolean = false, message: String? = null,
                          phoneOnline: Boolean = true, minAppVersion: String? = null, onCheckAgain: () -> Unit = {}, onObtainium: (() -> Unit)? = null,
-                         onLogin: () -> Unit = {}, onLogout: () -> Unit = {}, onCopyDiagnostics: () -> Unit = {},
+                         onLogin: (String) -> Unit = {}, onLogout: () -> Unit = {}, onCopyDiagnostics: () -> Unit = {},
                          careState: CareState? = null, controller: CareController? = null, thumbnails: Thumbnails? = null,
                          feed: FeedRepository? = null,
                          sitesApi: ApiClient? = null, sitesConnected: () -> Boolean = { false }, homeRequest: Int = 0, deviceOnline: Boolean = sitesConnected()) {
@@ -261,7 +261,7 @@ private fun allowed(route: String, role: Role?) = when {
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when {
                     updateRequired -> UpdateStop(minAppVersion, message, busy, phoneOnline, onObtainium, onCheckAgain, onLogout)
-                    !loggedIn -> LoginPage(busy, message, phoneOnline, onLogin)
+                    !loggedIn -> LoginPage(busy, message, phoneOnline, sitesApi?.baseUrl.orEmpty(), onLogin)
                     else -> Text(when (tab) { "Today" -> "No tasks yet."; "Plants" -> "No plants yet."; else -> "No journal entries yet." })
                 }
             }
@@ -348,7 +348,7 @@ private fun allowed(route: String, role: Role?) = when {
                         onReceipt = onReceipt, onFormDirty = { plantsDiscard = it }, onUpdateRequired = { controller?.repository?.requireUpdate() }, answers = answers)
                     route == "about" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         AboutPage(produceState<String?>(null) { value = withContext(Dispatchers.IO) {
-                            controller?.repository?.cachedJson("meta")?.first?.let { runCatching { org.json.JSONObject(it).optString("serverVersion").takeIf { v -> v.isNotBlank() } }.getOrNull() } } }.value) {
+                            controller?.repository?.cachedJson("meta")?.first?.let { runCatching { org.json.JSONObject(it).optString("serverVersion").takeIf { v -> v.isNotBlank() } }.getOrNull() } } }.value, sitesApi?.baseUrl) {
                             onCopyDiagnostics()
                             // Android 13 and later confirm a copy themselves.
                             if (android.os.Build.VERSION.SDK_INT < 33) onReceipt("Diagnostics copied")

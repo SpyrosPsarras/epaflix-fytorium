@@ -22,7 +22,13 @@ class FytoriumApplication : Application(), androidx.work.Configuration.Provider 
     internal var captureDeleter: (File) -> Boolean = { it.delete() }
     val push: com.epaflix.fytorium.notifications.PushRegistration by lazy { com.epaflix.fytorium.notifications.PushRegistration(api, store) }
     val store: CredentialStore by lazy { KeystoreCredentialStore(this) }
-    val session: SessionController by lazy { SessionController(store, api, Diagnostics(this)) }
+    val session: SessionController by lazy { SessionController(store, api, Diagnostics(this), ::saveServer) }
+    // Kept apart from the credentials, so the address is still filled in after a logout.
+    private val serverPrefs by lazy { getSharedPreferences("server", MODE_PRIVATE) }
+    private fun saveServer(url: String) { check(serverPrefs.edit().putString("url", url).commit()) { "Server address storage unavailable" } }
+    // Logged in without a saved address means an update from a version that knew only its built-in server.
+    internal fun savedServer(): String = serverPrefs.getString("url", null)
+        ?: if (store.tokens != null) BuildConfig.SERVER_URL.also(::saveServer) else BuildConfig.LOGIN_SERVER
     private fun connected() = getSystemService(ConnectivityManager::class.java).let {
         it.getNetworkCapabilities(it.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
@@ -35,7 +41,7 @@ class FytoriumApplication : Application(), androidx.work.Configuration.Provider 
     private val careInstance = lazy { CareController(this, store, repository, api, feed) }
     val care: CareController get() = careInstance.value
     val api: ApiClient by lazy {
-        ApiClient(BuildConfig.SERVER_URL, store) {
+        ApiClient(savedServer(), store) {
             try {
                 clearCameraCaptures(cacheDir, delete = captureDeleter)
                 // Identify photos kept for a plant not saved yet (W6-P19).

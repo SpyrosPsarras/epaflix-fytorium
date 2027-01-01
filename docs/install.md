@@ -8,7 +8,7 @@ You need:
 - A domain with HTTPS through a reverse proxy, such as Caddy, Traefik or nginx.
 - A login provider that supports OpenID Connect, such as Authentik, Keycloak or Pocket ID. Fytorium has no passwords of its own.
 
-The Android app in Releases only connects to the author's server. Use the web app, which you can add to your phone's home screen.
+Android app versions after 1.2.0 ask for your server's address when you log in. Version 1.2.0 and older only connect to the author's server. The app can't get notifications from your server, so turn those on in your phone's browser. You can also add the web app to your phone's home screen.
 
 ## 1. Create the login
 

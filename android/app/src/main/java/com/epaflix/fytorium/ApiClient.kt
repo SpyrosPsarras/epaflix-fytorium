@@ -2,6 +2,7 @@ package com.epaflix.fytorium
 
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -15,7 +16,18 @@ import java.util.Locale
 
 fun phoneLanguage(locale: Locale = Locale.getDefault()): String = locale.toLanguageTag()
 
-class ApiClient(private val baseUrl: String, private val store: CredentialStore, private val onSessionLost: () -> Unit) {
+// The server's origin from what someone typed or pasted, or null. Plain http works only for the server a test build names.
+fun serverAddress(text: String): String? {
+    val typed = text.trim()
+    val url = (if ("://" in typed) typed else "https://$typed").toHttpUrlOrNull() ?: return null
+    val origin = url.newBuilder().username("").password("").encodedPath("/").query(null).fragment(null).build().toString().trimEnd('/')
+    return origin.takeIf { url.isHttps || it == BuildConfig.SERVER_URL }
+}
+
+class ApiClient(baseUrl: String, private val store: CredentialStore, private val onSessionLost: () -> Unit) {
+    // Empty until the first login names a server.
+    @Volatile var baseUrl: String = baseUrl
+        private set
     // The name Devices shows for this phone after a login; the server keeps up to 100 characters.
     var deviceName: String = "Fytorium Android"
     companion object {
@@ -34,6 +46,12 @@ class ApiClient(private val baseUrl: String, private val store: CredentialStore,
         // Airplane mode can abort idle sockets without making them look closed to OkHttp.
         http.connectionPool.evictAll()
     }
+    // Only while logged out, so one server's tokens never reach another.
+    fun useServer(url: String) = synchronized(refreshLock) {
+        check(store.tokens == null) { "Log out before changing the server" }
+        store.pending = null
+        baseUrl = url
+    }
     fun loginUrl(): String {
         val attempt = Pkce.create()
         store.pending = attempt
@@ -44,18 +62,19 @@ class ApiClient(private val baseUrl: String, private val store: CredentialStore,
     }
     // Null when logged in; otherwise the server's error code, or "invalid" for a redirect or exchange it refused.
     @Synchronized fun completeLogin(redirect: String): String? {
+        val base = baseUrl
         val attempt = store.pending ?: return "invalid"
         val now = System.currentTimeMillis()
         attempt.errorFrom(redirect, now)?.let { store.pending = null; return it }
         val code = attempt.codeFrom(redirect, now) ?: return "invalid"
         store.pending = null // Only a validated redirect may consume the current attempt.
-        val result = exchange(JSONObject().put("grant_type", "authorization_code").put("code", code)
+        val result = exchange(base, JSONObject().put("grant_type", "authorization_code").put("code", code)
             .put("code_verifier", attempt.verifier).put("device_name", deviceName.take(100))) ?: return "invalid"
-        synchronized(refreshLock) { store.tokens = result }
+        synchronized(refreshLock) { if (base != baseUrl) return "invalid"; store.tokens = result }
         return null
     }
-    private fun exchange(body: JSONObject, refreshing: Boolean = false): Tokens? {
-        val request = Request.Builder().url(baseUrl + "/api/app/token").header("Accept-Language", phoneLanguage())
+    private fun exchange(base: String, body: JSONObject, refreshing: Boolean = false): Tokens? {
+        val request = Request.Builder().url(base + "/api/app/token").header("Accept-Language", phoneLanguage())
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return tokenHttp.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
@@ -76,9 +95,13 @@ class ApiClient(private val baseUrl: String, private val store: CredentialStore,
                 body: JSONObject? = null, query: Map<String, String> = emptyMap(), requestBody: okhttp3.RequestBody? = null): Response {
         require(path.startsWith("/api/") && !path.contains("..") && !path.contains('?') && !path.contains('#'))
         require(method in listOf("GET", "POST", "PUT", "PATCH", "DELETE"))
+        val base = baseUrl
+        if (base.isEmpty()) throw IOException("No server address")
         val original = store.tokens
+        // A logout, a new address and a login between the two reads would pair one server with the other's tokens.
+        if (base != baseUrl) throw IOException("The server address changed")
         fun send(tokens: Tokens?): Response {
-            val url = (baseUrl + path).toHttpUrl().newBuilder().apply {
+            val url = (base + path).toHttpUrl().newBuilder().apply {
                 query.forEach { (key, value) -> addQueryParameter(key, value) }
             }.build()
             val builder = Request.Builder().url(url).header("X-App-Version", BuildConfig.VERSION_NAME).header("Accept", "application/json")
@@ -96,9 +119,9 @@ class ApiClient(private val baseUrl: String, private val store: CredentialStore,
             synchronized(refreshLock) {
                 val current = store.tokens
                 when {
-                    current == null -> null
+                    current == null || base != baseUrl -> null
                     current.refresh != original.refresh -> current
-                    else -> exchange(JSONObject().put("grant_type", "refresh_token").put("refresh_token", current.refresh), refreshing = true)
+                    else -> exchange(base, JSONObject().put("grant_type", "refresh_token").put("refresh_token", current.refresh), refreshing = true)
                         .also { if (it == null) loseSession() else store.tokens = it }
                 }
             }

@@ -56,7 +56,10 @@ android {
         versionCode = releaseVersion?.getValue("versionCode")?.toInt() ?: 1
         versionName = releaseVersion?.getValue("versionName") ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The server this build's Firebase project can notify, and the one installs from before the address field used.
         buildConfigField("String", "SERVER_URL", "\"" + serverUrl + "\"")
+        // Fills in the login page only when the build names a server, so the public app starts empty.
+        buildConfigField("String", "LOGIN_SERVER", "\"" + providers.gradleProperty("serverUrl").getOrElse("") + "\"")
     }
     signingConfigs {
         if (!releaseKeystore.isNullOrBlank()) {

@@ -61,6 +61,51 @@ class AuthTest {
             }
         } finally { java.util.Locale.setDefault(original) }
     }
+    @Test fun serverAddressKeepsOnlyASecureOrigin() {
+        for (typed in listOf("plants.example.com", " https://Plants.example.com/ ", "https://ada@plants.example.com/today?a=b#c"))
+            assertEquals("https://plants.example.com", serverAddress(typed))
+        assertEquals("https://plants.example.com:8443", serverAddress("plants.example.com:8443"))
+        for (typed in listOf("", "  ", "http://plants.example.com", "ftp://plants.example.com", "my plants", "https://")) assertNull(typed, serverAddress(typed))
+    }
+    @Test fun anotherServerNeverGetsTheFirstServersCredentials() {
+        MockWebServer().use { first -> MockWebServer().use { second ->
+            first.start(); second.start()
+            val store = MemoryCredentials().apply { tokens = Tokens("first-access", "first-refresh") }
+            val api = ApiClient(first.url("").toString().trimEnd('/'), store) {}
+            val other = second.url("").toString().trimEnd('/')
+            assertThrows(IllegalStateException::class.java) { api.useServer(other) }
+            first.enqueue(MockResponse())
+            api.logout()
+            assertEquals("Bearer first-access", first.takeRequest().getHeader("Authorization"))
+            // A login begun at the first server can't finish at the second.
+            api.loginUrl()
+            val state = store.pending!!.state
+            api.useServer(other)
+            assertEquals("invalid", api.completeLogin("$REDIRECT_URI?code=synthetic-code&state=$state"))
+            second.enqueue(MockResponse().setResponseCode(401))
+            api.request("/api/meta").close()
+            assertNull(second.takeRequest().getHeader("Authorization"))
+            assertEquals(1, first.requestCount)
+            assertEquals(1, second.requestCount)
+        } }
+    }
+    @Test fun aLoginFinishingAfterTheServerChangedIsDropped() {
+        MockWebServer().use { server ->
+            server.start()
+            val store = MemoryCredentials()
+            lateinit var api: ApiClient
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse { api.useServer("https://plants.example.com"); return MockResponse().setBody(pair) }
+            }
+            api = ApiClient(server.url("").toString().trimEnd('/'), store) {}
+            api.loginUrl()
+            assertEquals("invalid", api.completeLogin("$REDIRECT_URI?code=synthetic-code&state=${store.pending!!.state}"))
+            assertNull(store.tokens)
+        }
+    }
+    @Test fun withoutAServerRequestsFailLikeALostConnection() {
+        assertThrows(IOException::class.java) { ApiClient("", MemoryCredentials()) {}.request("/api/meta") }
+    }
     @Test fun pkceMatchesRfc7636() {
         assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Pkce.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
         val first = Pkce.create()

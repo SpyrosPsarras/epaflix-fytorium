@@ -3,6 +3,8 @@ package com.epaflix.fytorium
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -15,6 +17,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.epaflix.fytorium.plants.Heading
 
@@ -77,13 +81,20 @@ internal fun roleName(role: Role) = when (role) { Role.owner -> "Owner"; Role.fa
 }
 
 // W5a-P7 and P8: the line under Log in is reserved, so progress and errors never move the page.
-@Composable internal fun LoginPage(busy: Boolean, message: String?, online: Boolean, onLogin: () -> Unit) {
+@Composable internal fun LoginPage(busy: Boolean, message: String?, online: Boolean, server: String = "", onLogin: (String) -> Unit) {
     // A tap offline changes the line, so the tap is answered.
     var tappedOffline by remember(online) { mutableStateOf(false) }
+    var address by rememberSaveable(server) { mutableStateOf(server) }
+    val logIn = { if (online) onLogin(address) else tappedOffline = true }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Plant care for your household.")
+        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
+            label = { Text("Server address") }, placeholder = { Text("https://plants.example.com") },
+            supportingText = { Text("Where you open Fytorium in a browser") },
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { logIn() }))
         // Offline it stays a button TalkBack can reach; the line under it says why it does nothing.
-        Button(onClick = { if (online) onLogin() else tappedOffline = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!online) stateDescription = "Logging in needs a connection." }) {
+        Button(onClick = logIn, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!online) stateDescription = "Logging in needs a connection." }) {
             // Both labels take the space, so the button keeps its size while the login finishes.
             Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Text("Log in", Modifier.alpha(if (busy) 0f else 1f).then(if (busy) Modifier.clearAndSetSemantics {} else Modifier))
@@ -107,11 +118,12 @@ private val sources = listOf(
     Triple("Pl@ntNet", "Identify from photos", "https://plantnet.org/"))
 
 // W5a-P10.
-@Composable internal fun AboutPage(serverVersion: String?, onCopyDiagnostics: () -> Unit) {
+@Composable internal fun AboutPage(serverVersion: String?, server: String? = null, onCopyDiagnostics: () -> Unit) {
     val links = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Fytorium for Android ${BuildConfig.VERSION_NAME}")
         Text(serverVersion?.let { "Server $it" } ?: "Server version not loaded yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        server?.let { Text("$it\nTo use another server, log out first.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         OutlinedButton(onClick = onCopyDiagnostics, modifier = Modifier.heightIn(min = 48.dp)) { Text("Copy diagnostics") }
         Text("Diagnostics hold the app version and recent error types with their times, nothing about your plants or account. They stay on this phone until you copy them.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)

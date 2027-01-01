@@ -97,11 +97,23 @@ class MoreScreenTest {
         assertEquals("Login didn't work. Try again.", loginError("invalid"))
     }
 
+    @Test fun loginSendsTheTypedServerAddressAndKeepsTheSavedOne() {
+        val server = mutableStateOf("")
+        val logins = mutableListOf<String>()
+        compose.setContent { FytoriumTheme { LoginPage(false, null, true, server.value) { logins += it } } }
+        compose.onNodeWithText("Server address").performTextInput("plants.example.com")
+        compose.onNodeWithText("Log in").performClick()
+        compose.onNodeWithText("Server address").performImeAction()
+        compose.runOnIdle { assertEquals(listOf("plants.example.com", "plants.example.com"), logins); server.value = "https://plants.example.com" }
+        compose.onNodeWithText("https://plants.example.com").assertIsDisplayed()
+    }
+
     // W5a-P10: About names both versions, the data sources and what diagnostics hold.
     @Test fun aboutNamesVersionsAndSources() {
-        compose.setContent { FytoriumTheme { AboutPage("1.1.0") {} } }
+        compose.setContent { FytoriumTheme { AboutPage("1.1.0", "https://plants.example.com") {} } }
         compose.onNodeWithText("Fytorium for Android " + BuildConfig.VERSION_NAME).assertIsDisplayed()
         compose.onNodeWithText("Server 1.1.0").assertIsDisplayed()
+        compose.onNodeWithText("https://plants.example.com", substring = true).assertIsDisplayed()
         compose.onNodeWithText("nothing about your plants or account", substring = true).assertIsDisplayed()
         for (source in listOf("GBIF", "Wikidata", "NorTaxa", "Open-Meteo", "Open Plantbook", "Perenual", "Pl@ntNet")) compose.onNodeWithText(source).assertExists()
         compose.onNodeWithText("Source code").assertExists()

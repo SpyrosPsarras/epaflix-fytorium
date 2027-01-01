@@ -54,6 +54,33 @@ class RestoreTest {
         assertEquals(0, server.requestCount)
     }
 
+    private fun restoreApi() {
+        val field = FytoriumApplication::class.java.getDeclaredField("api\$delegate").apply { isAccessible = true }
+        field.set(app, lazy { ApiClient(app.savedServer(), app.store) {} })
+    }
+
+    @Test fun aNewInstallStartsWithoutAServerAndKeepsTheOneLoggedInTo() {
+        restoreApi()
+        val session = app.session
+        session.start()
+        awaitCondition { !session.state.value.busy }
+        assertNull(session.state.value.message)
+        assertEquals("", app.api.baseUrl)
+        assertNull(session.loginUrl("http://plants.example.com"))
+        awaitCondition { session.state.value.message?.startsWith("That address doesn't work.") == true }
+        assertTrue(session.loginUrl("plants.example.com")!!.startsWith("https://plants.example.com/auth/login?"))
+        awaitCondition { session.state.value.message == null }
+        app.store.clear()
+        assertEquals("https://plants.example.com", app.savedServer())
+    }
+
+    @Test fun anUpdateKeepsALoggedInPhoneOnItsServerAfterLogout() {
+        app.store.tokens = Tokens("synthetic-access", "synthetic-refresh")
+        assertEquals(BuildConfig.SERVER_URL, app.savedServer())
+        app.store.clear()
+        assertEquals(BuildConfig.SERVER_URL, app.savedServer())
+    }
+
     @Test fun processRestoreDoesNotReplayConsumedRedirect() {
         server.enqueue(MockResponse().setResponseCode(404))
         val diagnostics = Diagnostics(app).apply { clear() }

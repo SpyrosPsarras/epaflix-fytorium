@@ -79,6 +79,7 @@ import kotlinx.coroutines.withContext
     // Each 426 reaches the app-wide stop once, so a reopened screen never replays an old one.
     LaunchedEffect(state.updateRequired) { if (repository.takeUpdateRequired()) onUpdateRequired() }
     NotificationScreen(state, online = connected() && !care.updateRequired, sitter = member?.role == Role.sitter, care = care, onReceipt = onReceipt,
+        browserPage = if (appPushWorks(api)) null else api.baseUrl + "/settings/notifications",
         permissionAsked = asked, notificationsEnabled = notificationsEnabled, onSystemSettings = { systemSettings() }, onEnable = {
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) {
                 // Persist before launching, so denial or process death never causes a repeated prompt.
@@ -130,7 +131,10 @@ internal fun clock(time: String, is24: Boolean): String {
     permissionAsked: Boolean = false, notificationsEnabled: Boolean = true, onSystemSettings: () -> Unit = {}, onEnable: () -> Unit = {}, onBack: () -> Unit = {},
     onRefresh: () -> Unit = {}, onReceipt: (String) -> Unit = {},
     onUpdate: suspend ((NotificationSettings) -> NotificationSettings) -> Boolean = { false }, onSwitch: suspend (PushDevice, Boolean) -> Boolean = { _, _ -> false },
-    onRemove: suspend (PushDevice) -> Boolean = { false }, onTest: suspend () -> Int? = { null }, failure: () -> String? = { null }) {
+    onRemove: suspend (PushDevice) -> Boolean = { false }, onTest: suspend () -> Int? = { null }, failure: () -> String? = { null },
+    // Set when this app gets no notifications from the server; the web version on the same phone can.
+    browserPage: String? = null) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     val context = LocalContext.current
     val is24 = remember { android.text.format.DateFormat.is24HourFormat(context) }
     val scope = rememberCoroutineScope()
@@ -179,6 +183,7 @@ internal fun clock(time: String, is24: Boolean): String {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val (sentence, button) = when {
+                            browserPage != null -> "This app can't get notifications from your server. Your browser can." to "Open in browser"
                             !notificationsEnabled -> "Notifications are off for Fytorium on this phone." to "Turn on"
                             current != null && !enabled(current) -> "Fytorium isn't sending to this phone." to "Turn on"
                             else -> "Notifications are on for this phone." to "Android settings"
@@ -186,6 +191,7 @@ internal fun clock(time: String, is24: Boolean): String {
                         Text(sentence, minLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         OutlinedButton(onClick = {
                             when {
+                                browserPage != null -> links.openUri(browserPage)
                                 !notificationsEnabled -> if (permissionAsked) onSystemSettings() else onEnable()
                                 current != null && !enabled(current) -> toggleDevice(current, true)
                                 else -> onSystemSettings()
@@ -217,7 +223,7 @@ internal fun clock(time: String, is24: Boolean): String {
                         else -> enqueue {
                             onTest()?.let { sent -> onReceipt(when {
                                 sent == 0 -> "No device got the test. Try again later."
-                                !notificationsEnabled -> "Test sent, but notifications are off for Fytorium on this phone"
+                                !notificationsEnabled && browserPage == null -> "Test sent, but notifications are off for Fytorium on this phone"
                                 else -> "Test sent to $sent ${if (sent == 1) "device" else "devices"}"
                             }) }
                         }

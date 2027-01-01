@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                         phoneOnline = online, minAppVersion = state.minAppVersion,
                         onCheckAgain = { session.checkAgain { java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")) }; care.refresh() },
                         onObtainium = obtainium()?.let { launch -> { startActivity(launch) } },
-                        onLogin = { login() }, onLogout = session::logout,
+                        onLogin = ::login, onLogout = session::logout,
                         careState = careState, controller = care, thumbnails = app.thumbnails, feed = app.feed,
                         homeRequest = homeRequest.intValue, deviceOnline = state.loggedIn && online, sitesApi = app.api, sitesConnected = { app.store.tokens != null && care.connected() },
                         onCopyDiagnostics = {
@@ -64,9 +64,10 @@ class MainActivity : ComponentActivity() {
     // Obtainium tracks Fytorium for people who install it that way; the stop offers it only when it is installed.
     private fun obtainium() = listOf("dev.imranr.obtainium", "dev.imranr.obtainium.fdroid").firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
 
-    private fun login() {
+    private fun login(server: String) {
         try {
-            CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(session.loginUrl()))
+            val url = session.loginUrl(server) ?: return
+            CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
         } catch (_: Exception) { session.loginLaunchFailed() }
     }
 

@@ -159,6 +159,17 @@ class NotificationScreenTest {
         assertEquals(1, reloads)
     }
 
+    @Test fun aServerThisAppCannotBeNotifiedByPointsToTheBrowser() {
+        var opened: String? = null
+        val links = object : androidx.compose.ui.platform.UriHandler { override fun openUri(uri: String) { opened = uri } }
+        compose.setContent { CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides links) { FytoriumTheme {
+            NotificationScreen(NotificationState(loaded = true), notificationsEnabled = false, browserPage = "https://plants.example.com/settings/notifications") } } }
+        compose.onNodeWithText("This app can't get notifications from your server. Your browser can.").assertIsDisplayed()
+        compose.onNodeWithText("Turn on").assertDoesNotExist()
+        compose.onNodeWithText("Open in browser").performClick()
+        compose.runOnIdle { assertEquals("https://plants.example.com/settings/notifications", opened) }
+    }
+
     @Test fun notificationControlsDoNotDependOnCareFailuresOrBackgroundReads() {
         MockWebServer().use { server ->
             server.start()
