@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit';
-import type { Plant } from '$lib/plants';
+import { lateDaysByPlant, type Plant } from '$lib/plants';
 import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ fetch }) => {
-  const response = await fetch('/api/plants');
+  const [response, tasks] = await Promise.all([fetch('/api/plants'), fetch('/api/tasks')]);
   if (!response.ok) error(response.status, 'Could not load plants');
-  return { plants: await response.json() as Plant[] };
+  if (!tasks.ok) error(tasks.status, 'Could not load late tasks');
+  return { plants: await response.json() as Plant[], late: lateDaysByPlant(await tasks.json()) };
 };

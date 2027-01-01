@@ -88,6 +88,31 @@ test.describe('another phone', () => {
   });
 });
 
+test('the Plants menu closes on Escape and on a tap outside, and returns focus', async ({ page }) => {
+  await logIn(page, 'synthetic-browser-owner');
+  await page.goto('/plants');
+  await page.waitForLoadState('networkidle');
+  const menu = page.getByLabel('More options', { exact: true });
+  const graveyard = page.getByRole('link', { name: 'Graveyard', exact: true });
+  await expect(graveyard).toHaveCount(0);
+  await menu.click();
+  await expect(graveyard).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(graveyard).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await expect(graveyard).toBeVisible();
+  // The tap lands on the tab bar. It closes the menu and opens nothing.
+  const journal = (await page.getByRole('link', { name: 'Journal', exact: true }).boundingBox())!;
+  await page.mouse.click(journal.x + journal.width / 2, journal.y + journal.height / 2);
+  await expect(graveyard).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await expect(page).toHaveURL('/plants');
+  await menu.click();
+  await graveyard.click();
+  await expect(page.getByRole('heading', { name: 'Graveyard', exact: true })).toBeVisible();
+});
+
 test('adds a plant, then Done and Undo', async ({ page }) => {
   await logIn(page, 'synthetic-browser-owner');
   const siteName = await addSite(page);

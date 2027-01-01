@@ -29,6 +29,7 @@ test('moves to graveyard, restores, corrects species and permanently deletes on 
   await screenshot('lifecycle-graveyard-plant.png');
   await page.getByRole('link', { name: 'Plants', exact: true }).click();
   await expect(page.getByRole('link', { name: nickname, exact: true })).toHaveCount(0);
+  await page.getByLabel('More options', { exact: true }).click();
   await page.getByRole('link', { name: 'Graveyard', exact: true }).click();
   await expect(page.getByRole('article').filter({ hasText: nickname })).toContainText('In the graveyard since');
   await screenshot('lifecycle-graveyard-list.png');
