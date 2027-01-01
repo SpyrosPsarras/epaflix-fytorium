@@ -1,6 +1,7 @@
 {
   "name": "fytorium",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.18.3",
   "scripts": {
