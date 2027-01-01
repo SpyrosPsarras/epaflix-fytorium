@@ -383,3 +383,11 @@ Bearer identities use the same `identity()`, route authorization, sitter project
 Development dependencies `ajv@8.17.1` and `yaml@2.8.2` validate JSON Schema 2020-12 and parse the YAML contract. Runtime `semver@7.7.4` and development `@types/semver@7.7.1` avoid a hand-written version parser. These direct versions are pinned. No contract validator runs in production.
 
 The loader audit includes every current `+page.server.ts` and `+layout.server.ts`, including feed and sharing. Existing API routes already provide identification quota, feed/settings, invites/shares, species care/names/outdoor months, import staging, notification settings/devices, sites, photos and task/history data. Notification configuration is observable through the key endpoint's success or 503. Role-derived UI flags need no new data endpoint.
+
+## License
+
+Fytorium's code is under the [MIT License](LICENSE). These parts keep their own terms:
+
+- The Gradle wrapper in `android/` is Apache-2.0.
+- `tests/unit/fixtures/common-names.tsv` holds names from GBIF (CC BY 4.0) and Wikidata (CC0).
+- Plant data and photos that a server fetches from outside services follow each service's terms.
