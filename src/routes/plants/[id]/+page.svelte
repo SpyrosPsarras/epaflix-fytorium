@@ -7,6 +7,8 @@
   import PhotoUpdateForm from '$lib/PhotoUpdateForm.svelte';
   import PlantRestore from '$lib/PlantRestore.svelte';
   import PhotoUpdates from '$lib/PhotoUpdates.svelte';
+  import PlantCare from '$lib/PlantCare.svelte';
+  import TopBar from '$lib/TopBar.svelte';
   import { healthLabel } from '$lib/photos';
   import type { CareEvent } from '$lib/tasks';
   import { plantLabels, plantBooleans, plantNumbers, plantChoices } from '$lib/plants';
@@ -23,20 +25,6 @@
   let busy = $state(false);
   let message = $state('');
   let failure = $state('');
-  let bulkRequestId = $state<string>();
-  async function handleAll() {
-    busy = true; message = ''; failure = '';
-    bulkRequestId ??= crypto.randomUUID();
-    try {
-      const response = await fetch('/api/plants/' + data.plant.id + '/tasks/complete-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request_id: bulkRequestId }) });
-      const result = await response.json();
-      if (!response.ok) { failure = result.message ?? 'Could not handle the tasks.'; return; }
-      message = 'Handled ' + result.events.length + ' tasks.';
-      bulkRequestId = undefined;
-      await invalidateAll();
-    } catch { failure = 'Could not reach Fytorium. Try again.'; }
-    finally { busy = false; }
-  }
   async function undoEvent(event: CareEvent) {
     busy = true; failure = ''; message = '';
     try {
@@ -50,11 +38,9 @@
 </script>
 <svelte:head><title>{data.plant.display_name} | Fytorium</title></svelte:head>
 {#if data.sitter}
-<a href="/">Today</a>
-<h1>{data.plant.display_name}</h1>
-<p>{data.plant.scientific_name}</p>
-<p>{data.plant.cultivar ?? ''}</p>
-<p>Care tasks are on <a href="/">Today</a> and <a href="/upcoming">Upcoming</a>.</p>
+<TopBar title={data.plant.display_name} back={{ href: '/', label: 'Today' }} />
+<p>{data.plant.scientific_name}{#if data.plant.cultivar}{' · ' + data.plant.cultivar}{/if}</p>
+<PlantCare plant={data.plant} today={data.today} schedule={data.tasks} events={data.events} sitter />
 {:else}
 <header>
   <a class="icon-button" href={back.href} aria-label={'Back to ' + back.label}><Icon name="back" /></a>
@@ -77,9 +63,7 @@
 <WeatherBanner report={data.weather} />
 {#if data.plant.status === 'graveyard'}<PlantRestore plant={data.plant} sites={data.sites} />{/if}
 {#if data.plant.status === 'active'}
-<button disabled={busy} onclick={handleAll}>Handle all tasks</button>
-<p>Completes only tasks due or late today. Undo on any event uses batch undo to reverse the whole action.</p>
-<p><a href={'/plants/' + data.plant.id + '/repot'}>Repot with new pot and soil</a></p>
+<PlantCare plant={data.plant} today={data.today} schedule={data.tasks} events={data.events} />
 {/if}
 {#if message}<p role="status">{message}</p>{/if}
 {#if failure}<p role="alert">{failure}</p>{/if}
@@ -101,30 +85,6 @@
   <dl class="pairs"><dt>Nickname</dt><dd>{data.plant.nickname ?? 'Not set'}</dd><dt>Cultivar</dt><dd>{data.plant.cultivar ?? 'Not set'}</dd><dt>Birthday</dt><dd>{data.plant.birthday ?? 'Not set'}</dd></dl>
 </section>
 {#if data.plant.status === 'active'}
-{#each taskTypes as taskType}
-  {@const task = data.tasks[taskType]}
-  {@const action = taskRules[taskType].action}
-  {@const title = taskRules[taskType].label}
-  <section aria-labelledby={taskType + '-title'}>
-    <h2 id={taskType + '-title'}>{title}</h2>
-    {#if task.status === 'due'}
-      <p>Next {action}: {task.dueOn}</p>
-      <p>Every {task.intervalDays} days</p>
-      {#if task.lateDays > 0}<p>{task.lateDays}d late</p>{/if}
-    {:else}<p>{title} is not applicable.</p>{/if}
-  </section>
-{/each}
-{#each Object.values(data.tasks.customTasks) as task (task.custom_task_id)}
-  <section aria-label={task.name}>
-    <h2>{task.name}</h2>
-    {#if task.status === 'due'}
-      <p>Next {task.name}: {task.dueOn}</p>
-      <p>Every {task.intervalDays} days</p>
-      {#if task.lateDays > 0}<p>{task.lateDays}d late</p>{/if}
-    {/if}
-    <details><summary>Based on</summary>{#each task.basedOn as basis}<p>{basis.adjustment} · {showValue(basis.value)} · Source: {basis.source}</p>{/each}</details>
-  </section>
-{/each}
 <section aria-labelledby="based-on-title">
   <h2 id="based-on-title">Based on</h2>
   {#if data.weather.alerts.length}

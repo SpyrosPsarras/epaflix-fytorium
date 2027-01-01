@@ -15,7 +15,8 @@ test('a new account gets its own empty household and sets its time zone on a pho
   try {
     const other = await context.newPage();
     await logIn(other, 'synthetic-new-household-' + suffix);
-    await expect(other.getByRole('heading', { name: 'No plants yet', exact: true })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Add your first plant', exact: true })).toBeVisible();
+    await expect(other.getByRole('link', { name: 'Import from Planta', exact: true })).toHaveAttribute('href', '/import');
     await other.goto('/plants');
     await expect(other.getByRole('heading', { name: 'Plants', exact: true })).toBeVisible();
     await expect(other.getByText(plantName)).toHaveCount(0);

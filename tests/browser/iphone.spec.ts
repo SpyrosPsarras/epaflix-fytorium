@@ -118,6 +118,8 @@ test('adds a plant, then Done and Undo', async ({ page }) => {
   const siteName = await addSite(page);
   const nickname = 'iPhone sprout ' + randomUUID();
   await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Plants', exact: true }).click();
+  // An empty Today has Add plant twice, so wait until Plants is open.
+  await expect(page).toHaveURL('/plants');
   await page.getByRole('link', { name: 'Add plant', exact: true }).click();
   await page.getByLabel('Species name', { exact: true }).fill('Testoria neblosa');
   await page.getByRole('button', { name: 'Search species', exact: true }).click();

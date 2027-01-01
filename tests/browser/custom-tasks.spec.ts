@@ -51,7 +51,7 @@ test('creates site and plant tasks, completes, snoozes, plans and undoes them on
     await row('Test inspect supports').getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(row('Test inspect supports')).toContainText('Due today');
     await page.getByRole('link', { name: 'Upcoming', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '2026-05-04', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Monday 4 May', exact: true })).toBeVisible();
     // Today's snooze keeps its own row; the occurrence it postponed is listed at its new date.
     await expect(row('Test check stakes')).toHaveCount(2);
     await expect(row('Test check stakes').last()).toContainText('Due 2026-05-04');

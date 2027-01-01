@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { logIn } from './helpers/login';
+import { openCare } from './helpers/plants';
 import { fixturePlant } from '../plant-fixture';
 
 test('owner invites a sitter for one plant and removes their access on a phone', async ({ page, browser }, testInfo) => {
@@ -42,6 +43,21 @@ test('owner invites a sitter for one plant and removes their access on a phone',
     await row.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
     await screenshot(sitter, 'sharing-sitter-completed.png');
+    for (const name of ['Handle all tasks', 'All done', 'Task view']) await expect(sitter.getByRole('button', { name, exact: true })).toHaveCount(0);
+    await expect(sitter.getByRole('link', { name: 'Add plant', exact: true })).toHaveCount(0);
+    // The plant page shows the same rows, with Skip and without the owner's controls.
+    await row.getByRole('link', { name: shared.display_name, exact: true }).click();
+    const care = await openCare(sitter, 'Water');
+    await expect(care).toContainText('Done today');
+    await care.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(care).toContainText('Due today');
+    await care.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(care).toContainText('Skipped until');
+    await expect(care.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+    await openCare(sitter, 'Repot');
+    await expect(sitter.getByRole('link', { name: 'Repot with new pot and soil', exact: true })).toHaveCount(0);
+    await expect(sitter.getByRole('button', { name: /^(Handle all tasks|All done|Nothing due today)$/ })).toHaveCount(0);
+    await screenshot(sitter, 'sharing-sitter-plant.png');
     expect((await sitter.goto('/plants/' + unshared.id))?.status()).toBe(404);
     await screenshot(sitter, 'sharing-unshared-refused.png');
     await page.bringToFront();

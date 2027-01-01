@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { logIn } from './helpers/login';
-import { addPlantForSite } from './helpers/plants';
+import { addPlantForSite, openCare } from './helpers/plants';
 
 test('cares for several task types, customizes intervals on a phone', async ({ page }, testInfo) => {
   const name = 'Test multi-care plant ' + randomUUID();
@@ -47,6 +47,7 @@ test('cares for several task types, customizes intervals on a phone', async ({ p
     await expect(row('remove_dead').getByRole('button', { name: 'Done', exact: true })).toBeDisabled();
     await screenshot('all-tasks-clean-done.png');
     openPlant();
+    await openCare(page, 'Clean leaves');
     await expect(page.getByText('Next leaf cleaning: 2026-07-05', { exact: true })).toBeVisible();
     await page.unroute('**/api/care-events/*/undo');
     await page.unroute(plantData);
@@ -56,6 +57,7 @@ test('cares for several task types, customizes intervals on a phone', async ({ p
     await expect(page.getByRole('status')).toHaveText('Care settings saved.');
     await screenshot('all-tasks-custom-settings.png');
     await page.getByRole('link', { name: 'Back to plant', exact: true }).click();
+    await openCare(page, 'Clean leaves');
     await expect(page.getByText('Next leaf cleaning: 2026-06-10', { exact: true })).toBeVisible();
     const basedOn = page.getByRole('region', { name: 'Based on', exact: true });
     await expect(basedOn).toBeVisible();
@@ -81,6 +83,7 @@ test('cares for several task types, customizes intervals on a phone', async ({ p
     await page.reload();
     await expect(page.getByLabel('Clean leaves interval in days', { exact: true })).toHaveValue('');
     await page.getByRole('link', { name: 'Back to plant', exact: true }).click();
+    await openCare(page, 'Clean leaves');
     await expect(page.getByText('Next leaf cleaning: 2026-07-05', { exact: true })).toBeVisible();
     await page.goto('/');
     await row('fertilize').getByRole('button', { name: 'Done', exact: true }).click();
@@ -90,6 +93,7 @@ test('cares for several task types, customizes intervals on a phone', async ({ p
     await page.getByRole('link', { name: 'Upcoming', exact: true }).click();
     await expect(row('water').getByRole('status')).toContainText('Next watering: 2026-06-12');
     await row('water').getByRole('link', { name, exact: true }).click();
+    await openCare(page, 'Water');
     await expect(page.getByText('Next watering: 2026-06-12', { exact: true })).toBeVisible();
     const fertilized = page.getByRole('region', { name: 'Care history', exact: true }).getByRole('listitem').filter({ hasText: 'Fertilize' });
     await fertilized.getByRole('button', { name: 'Undo fertilizing and watering', exact: true }).click();

@@ -139,7 +139,7 @@ test('rejects invalid attributes on add and edit without writing anything', asyn
   expect(await (await request('/api/plants')).json()).toEqual(before);
 });
 
-test('counts plants without returning their attributes and shows the total on home', async () => {
+test('counts plants without returning their attributes and gives home the total', async () => {
   const site = await (await request('/api/sites', 'POST', {
     name: 'Test counted plant room', location: 'indoor', light: 'part_sun', grow_light: false,
     humidity: 'normal', draft: false,
@@ -150,7 +150,8 @@ test('counts plants without returning their attributes and shows the total on ho
   for (let i = 0; i < 2; i++) expect((await add(result.search_id, 910001, { site_id: site.id })).status).toBe(201);
   expect(await (await request(path)).json()).toEqual({ count: 2 });
   const total = await (await request('/api/plants?count=true')).json();
-  expect(await (await request('/')).text()).toContain(total.count + ' plants');
+  // Home shows the count only as its empty state, so the page's data holds it.
+  expect(await (await request('/')).text()).toMatch(new RegExp(`plantCount:${total.count}\\b`));
 });
 
 test('requires a household session for all plant and species operations', async () => {

@@ -65,7 +65,8 @@ test('feed query count stays fixed as the collection grows, regardless of Today 
     expect((await feed()).cards.filter(card => card.kind === 'plant_warnings')).toHaveLength(26);
     const home = await (await member.request('/')).text();
     expect(home).toContain('Test feed plant');
-    expect(home.split('id="today"')[1].split('</section>')[0]).not.toContain('Test feed plant');
+    // The page's own data follows in a script and holds the feed again.
+    expect(home.split('id="today"')[1].split('<script')[0]).not.toContain('Test feed plant');
     expect(await measure()).toBe(15);
   } finally {
     for (let i = 0; i < ids.length; i++) await member.request('/api/plants/' + ids[i], 'DELETE', { confirm_name: 'Test scaled feed ' + i });
