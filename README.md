@@ -4,6 +4,10 @@
 
 Self-hosted plant care for one household, or several separate ones on one server. SvelteKit serves the UI and HTTP API in one image. Logged-out visits to `/` redirect to `/auth/login` for OIDC login. The first login opens an empty home screen, not a public landing page.
 
+## Install
+
+[docs/install.md](docs/install.md) sets up Fytorium, Postgres and photo storage with Docker Compose. You need a domain with HTTPS and an OpenID Connect login provider.
+
 ## Develop
 
 Only Docker and a POSIX shell are needed on a Linux host. The test wrapper uses host networking and mounts the Docker socket so Testcontainers can start Postgres on a random port.
