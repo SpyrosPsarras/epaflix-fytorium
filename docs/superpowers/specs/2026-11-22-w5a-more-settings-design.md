@@ -119,7 +119,7 @@ Regression only, must not get worse: W2 Today feed strip and its cards; W3 C1/C1
   1. "Fytorium for Android 1.1.0" (`BuildConfig.VERSION_NAME`) and "Server 1.1.0" from `serverVersion` in the last `/api/meta` read, which the app already caches (`A/Repository.kt:170-174`). Before any read: "Server version not loaded yet". The server prints what `SERVER_VERSION` holds, "dev" when unset (`src/lib/server/config.ts:38`).
   2. "Copy diagnostics" (outlined), then "Diagnostics hold the app version and recent error types with their times, nothing about your plants or account. They stay on this phone until you copy them." This matches what `Diagnostics` stores (`A/Diagnostics.kt:11-15`). Copying works as now (`A/MainActivity.kt:42-45`). On Android 12 and lower a receipt "Diagnostics copied" shows over the bar; Android 13 and later show their own clipboard confirmation, so no receipt. Nothing is printed in the content any more (`A/AppShell.kt:300`).
   3. Heading "Data sources", one row per source, each opening its site in the browser: GBIF, "Species and names · CC BY 4.0"; Wikidata, "Names · CC0"; NorTaxa, "Norwegian names"; Open-Meteo, "Weather and climate"; Open Plantbook, "Care data"; Perenual, "Care data"; Pl@ntNet, "Identify from photos". Only GBIF and Wikidata carry a licence, because the repo states only those (README.md:68, :153 says NorTaxa's and Open Plantbook's licences are unverified or unstated). The implementer checks each homepage URL opens before shipping.
-  4. "Source code", opening https://github.com/SpyrosPsarras/epaflix-fytorium (public; checked 2026-11-21).
+  4. "Source code", opening https://github.com/SpyrosPsarras/fytorium (public; checked 2026-11-21).
   System Back and the arrow return to More.
 
 ### Required update (draft D14, Q5; Sol S2, F31, U12; Opus S2)
@@ -127,7 +127,7 @@ Regression only, must not get worse: W2 Today feed strip and its cards; W3 C1/C1
 - W5a-P11. The stop. Top bar "Fytorium", no bottom bar, as now. Body:
   1. "Update Fytorium" (headline).
   2. "This phone has Fytorium 1.0.0. Your household's server needs 1.1.0 or newer." The app reads `minAppVersion` from `/api/meta` when the stop appears; that route is never refused for an old app. Without a minimum: "Your household's server needs a newer Fytorium."
-  3. "Get the update" (filled): opens https://github.com/SpyrosPsarras/epaflix-fytorium/releases/latest in the browser. On 2026-11-21 that address redirected to the android-v1.1.0 release.
+  3. "Get the update" (filled): opens https://github.com/SpyrosPsarras/fytorium/releases/latest in the browser. On 2026-11-21 that address redirected to the android-v1.1.0 release.
   4. "Open Obtainium" (outlined), only when Obtainium is installed (package `dev.imranr.obtainium` or `dev.imranr.obtainium.fdroid`; the manifest declares both under `<queries>`). It launches Obtainium, where the user's tracked Fytorium shows its update. I chose launching over Obtainium's `obtainium://add/<url>` link, which exists (Obtainium wiki, checked 2026-11-21) but would add a second entry for someone who already tracks Fytorium.
   5. "Check again" (text button), then "Log out" (text button, W5a-P5).
   6. A reserved line under the buttons for the check's result.

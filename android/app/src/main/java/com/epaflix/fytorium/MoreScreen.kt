@@ -126,7 +126,7 @@ private val sources = listOf(
                 }
             }
         }
-        TextButton(onClick = { links.openUri("https://github.com/SpyrosPsarras/epaflix-fytorium") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Source code") }
+        TextButton(onClick = { links.openUri("https://github.com/SpyrosPsarras/fytorium") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Source code") }
     }
 }
 
@@ -137,7 +137,7 @@ private val sources = listOf(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Update Fytorium", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(minimum?.let { "This phone has Fytorium ${BuildConfig.VERSION_NAME}. Your household's server needs $it or newer." } ?: "Your household's server needs a newer Fytorium.")
-        Button(onClick = { links.openUri("https://github.com/SpyrosPsarras/epaflix-fytorium/releases/latest") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Get the update") }
+        Button(onClick = { links.openUri("https://github.com/SpyrosPsarras/fytorium/releases/latest") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Get the update") }
         onObtainium?.let { OutlinedButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Obtainium") } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onCheckAgain, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check again") }
