@@ -29,7 +29,7 @@ class NotificationScreenTest {
     private fun screens(dark: Boolean) {
         compose.enableAccessibilityChecks()
         val state = mutableStateOf(NotificationState(loaded = true, timezone = "Europe/Athens", devices = listOf(
-            PushDevice("device", "Fytorium Android", "fcm", true, current = true, lastSuccessAt = "2026-11-14T08:00:00Z"),
+            PushDevice("device", "Fytorium Android", "fcm", true, current = true, lastSuccessAt = "${java.time.LocalDate.now().year}-11-14T08:00:00Z"),
             PushDevice("browser", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0", "web", false))))
         val online = mutableStateOf(true)
         val asked = mutableStateOf(false)
