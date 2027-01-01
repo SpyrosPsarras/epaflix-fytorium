@@ -20,7 +20,8 @@ internal fun loginError(code: String) = when (code) {
 }
 
 // Application-owned work and redirects never capture an Activity.
-class SessionController(private val store: CredentialStore, private val api: ApiClient, private val diagnostics: Diagnostics) {
+class SessionController(private val store: CredentialStore, private val api: ApiClient, private val diagnostics: Diagnostics,
+    private val saveServer: (String) -> Unit = {}) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val uiState = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = combine(store.tokensState, uiState) { tokens, ui ->
@@ -35,7 +36,14 @@ class SessionController(private val store: CredentialStore, private val api: Api
         work { checkVersionNow() }
     }
 
-    fun loginUrl(): String = api.loginUrl()
+    // Null when the address can't be used; the login page then says so.
+    fun loginUrl(server: String): String? {
+        val url = serverAddress(server)
+        uiState.update { it.copy(message = if (url == null) "That address doesn't work. Enter it like https://plants.example.com." else null) }
+        if (url == null) return null
+        if (url != api.baseUrl) { api.useServer(url); saveServer(url) }
+        return api.loginUrl()
+    }
 
     fun loginLaunchFailed() {
         store.pending = null
@@ -84,6 +92,7 @@ class SessionController(private val store: CredentialStore, private val api: Api
     }
 
     private suspend fun checkVersionNow() {
+        if (api.baseUrl.isEmpty()) return
         val answer = withContext(Dispatchers.IO) {
             api.request("/api/meta").use {
                 val body = it.body?.string().orEmpty()

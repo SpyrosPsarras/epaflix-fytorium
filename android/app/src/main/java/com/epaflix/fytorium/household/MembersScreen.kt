@@ -102,11 +102,11 @@ private val roleCards = listOf(
         onRefresh = ::reload, onPull = { withContext(Dispatchers.IO) { repository.refresh() } }, onClear = repository::clearErrors,
         onCreateInvite = { role, plants -> withContext(Dispatchers.IO) { repository.createInvite(role, plants) } },
         onShare = { link ->
-            val url = java.net.URI(BuildConfig.SERVER_URL).resolve(link).toString()
+            val url = java.net.URI(api.baseUrl).resolve(link).toString()
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, url) }, "Share invite link"))
         },
         onCopy = { link ->
-            val url = java.net.URI(BuildConfig.SERVER_URL).resolve(link).toString()
+            val url = java.net.URI(api.baseUrl).resolve(link).toString()
             // Marked sensitive, so the system confirmation hides it on Android 13 and later; older versions get a receipt instead.
             val clip = ClipData.newPlainText("Invite link", url).apply {
                 if (Build.VERSION.SDK_INT >= 33) description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) } }
