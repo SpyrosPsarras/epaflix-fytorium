@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import { invalidateAll } from '$app/navigation';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
@@ -26,8 +27,7 @@
 </script>
 
 <svelte:head><title>Sites | Fytorium</title></svelte:head>
-<a href="/">Home</a>
-<h1>Sites</h1>
+<TopBar title="Sites" back={{ href: '/plants', label: 'Plants' }} />
 <p>A site groups plants that share the same conditions.</p>
 <a class="create" href="/sites/new">Create site</a>
 {#if data.sites.length === 0}
@@ -54,10 +54,10 @@
 {/each}
 
 <style>
-  .create { display: inline-block; padding: .75rem 1rem; border-radius: .5rem; background: #9a3412; color: white; text-decoration: none; }
-  article { background: white; border-radius: .75rem; margin-top: 1rem; padding: 1rem; overflow-wrap: anywhere; }
+  .create { display: inline-block; padding: .75rem 1rem; border-radius: .5rem; background: var(--primary); color: var(--on-primary); text-decoration: none; }
+  article { background: var(--card); border-radius: .75rem; margin-top: 1rem; padding: 1rem; overflow-wrap: anywhere; }
   h2 { margin-top: 0; }
   .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
   .controls a { padding: .75rem 1rem; }
-  .error { color: #991b1b; }
+  .error { color: var(--error); }
 </style>

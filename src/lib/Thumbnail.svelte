@@ -11,5 +11,5 @@
 <style>
   img, .placeholder { width: 10rem; height: auto; aspect-ratio: 1; max-width: 100%; border-radius: .5rem; }
   img { display: block; object-fit: cover; }
-  .placeholder { display: flex; align-items: center; justify-content: center; background: #f5f5f4; color: #57534e; text-align: center; }
+  .placeholder { display: flex; align-items: center; justify-content: center; background: var(--placeholder); color: var(--muted); text-align: center; }
 </style>

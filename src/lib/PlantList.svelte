@@ -19,11 +19,11 @@
 {/each}
 <style>
   label { display: block; margin-top: 1rem; }
-  input { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; border: 1px solid #78716c; border-radius: .5rem; }
-  input:focus-visible { outline: 3px solid #ea580c; outline-offset: 2px; }
-  article { display: flex; gap: 1rem; background: white; border-radius: .75rem; margin-top: 1rem; padding: 1rem; overflow-wrap: anywhere; }
+  input { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; }
+  input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  article { display: flex; gap: 1rem; background: var(--card); border-radius: .75rem; margin-top: 1rem; padding: 1rem; overflow-wrap: anywhere; }
   article > div:last-child { min-width: 0; }
-  .photo { flex-shrink: 0; width: 4.5rem; height: 5rem; display: grid; place-items: center; border-radius: .5rem; background: #ffedd5; color: #57534e; font-size: .8rem; }
+  .photo { flex-shrink: 0; width: 4.5rem; height: 5rem; display: grid; place-items: center; border-radius: .5rem; background: var(--placeholder); color: var(--muted); font-size: .8rem; }
   img.photo { object-fit: cover; }
   h2 { font-size: 1.1rem; margin: 0; }
   p { margin: .25rem 0; }

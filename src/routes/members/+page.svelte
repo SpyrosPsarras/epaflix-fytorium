@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import { invalidateAll } from '$app/navigation';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
@@ -32,8 +33,7 @@
   }
 </script>
 <svelte:head><title>Members | Fytorium</title></svelte:head>
-<a href="/">Today</a>
-<h1>Members</h1>
+<TopBar title="Members" back={{ href: '/more', label: 'More' }} />
 <section>
   <h2>Invite a member</h2>
   <form onsubmit={invite}>
@@ -87,7 +87,7 @@
   {/each}
 </section>
 <style>
-  section, article { background: white; padding: 1rem; margin: 1rem 0; border-radius: .75rem; }
+  section, article { background: var(--card); padding: 1rem; margin: 1rem 0; border-radius: .75rem; }
   label { display: flex; align-items: center; gap: .5rem; margin: .75rem 0; }
   input:not([type=checkbox]), select { min-width: 0; width: 100%; padding: .5rem; font: inherit; }
   fieldset { margin: 1rem 0; }

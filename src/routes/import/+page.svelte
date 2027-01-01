@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import { invalidateAll } from '$app/navigation';
   import SpeciesPicker from '$lib/SpeciesPicker.svelte';
   import SpeciesPhoto from '$lib/SpeciesPhoto.svelte';
@@ -58,8 +59,7 @@
   }
 </script>
 <svelte:head><title>Import from Planta | Fytorium</title></svelte:head>
-<a href="/">Home</a>
-<h1>Import from Planta</h1>
+<TopBar title="Import from Planta" back={{ href: '/more', label: 'More' }} />
 <p>Run the real import once with the owner present. Create a one-time app code in the Planta App Portal that day. Fytorium reads the official API, not your password.</p>
 <p>A new fetch replaces this review. Re-running updates Planta-sourced species, cultivar, site, pot and soil, even if you edited them here. A name you give a plant in Fytorium stays until its name in Planta changes. Local settings stay. Covers are downloaded only once.</p>
 <form onsubmit={fetchPlants}>
@@ -131,20 +131,20 @@
 {/if}
 <p>Species names from <a href="https://www.gbif.org">GBIF</a>, CC BY 4.0. New sites use default conditions. Complete them in <a href="/sites">Sites</a>.</p>
 <style>
-  form, article { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+  form, article { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
   label { display: block; margin-bottom: .25rem; }
-  input { box-sizing: border-box; width: 100%; min-width: 0; padding: .75rem; font: inherit; margin-bottom: 1rem; border: 1px solid #78716c; border-radius: .5rem; }
-  input:focus-visible { outline: 3px solid #ea580c; outline-offset: 2px; }
+  input { box-sizing: border-box; width: 100%; min-width: 0; padding: .75rem; font: inherit; margin-bottom: 1rem; border: 1px solid var(--outline); border-radius: .5rem; }
+  input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   h3 { margin-top: 0; }
   article { scroll-margin-top: 1rem; border: 2px solid transparent; }
-  .needs-review { border-color: #b45309; }
-  .review-summary, .review-badge { background: #fef3c7; color: #78350f; padding: .75rem; border-radius: .5rem; }
+  .needs-review { border-color: var(--error); }
+  .review-summary, .review-badge { background: var(--selected); color: var(--on-selected); padding: .75rem; border-radius: .5rem; }
   .review-badge { display: inline-block; font-weight: bold; }
   .candidates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
-  .ready { display: flex; align-items: center; gap: .75rem; color: #166534; font-size: 1.5rem; font-weight: bold; }
+  .ready { display: flex; align-items: center; gap: .75rem; color: var(--primary); font-size: 1.5rem; font-weight: bold; }
   .ready span { font-size: 3rem; }
-  .selected-species { font-size: .875rem; color: #57534e; }
-  .text-link { background: none; color: #57534e; border: 0; padding: .5rem 0; text-decoration: underline; font-size: .875rem; min-height: 48px; }
+  .selected-species { font-size: .875rem; color: var(--muted); }
+  .text-link { background: none; color: var(--muted); border: 0; padding: .5rem 0; text-decoration: underline; font-size: .875rem; min-height: 48px; }
   .genus { margin-top: 1rem; min-height: 48px; }
-  .error { color: #991b1b; }
+  .error { color: var(--error); }
 </style>

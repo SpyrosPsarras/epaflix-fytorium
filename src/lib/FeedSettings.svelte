@@ -28,7 +28,7 @@
   </form>
 </section>
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
   h2 { margin-top: 0; }
   label { display: flex; gap: .5rem; align-items: center; min-height: 44px; }
   input { width: auto; }

@@ -55,6 +55,7 @@ const policies: Record<string, RoutePolicy> = {
   '/upcoming': { action: 'tasks', projection: 'taskList' },
   '/api/tasks': { action: 'tasks', projection: 'taskList' },
   '/api/tasks/[taskType]/complete-all': 'edit',
+  '/more': { action: 'self', projection: 'self' },
   '/members': 'owner', '/import': 'owner', '/settings': 'owner',
   '/api/household/invites': 'owner', '/api/household/invites/[id]': 'owner',
   '/api/household/members': 'owner', '/api/household/members/[id]': 'owner',

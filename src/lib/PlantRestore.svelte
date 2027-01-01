@@ -31,7 +31,7 @@
   <button disabled={busy || !siteId}>{busy ? 'Restoring…' : 'Restore plant'}</button>
 </form>
 <style>
-  form { padding: 1rem; background: white; border-radius: .75rem; }
+  form { padding: 1rem; background: var(--card); border-radius: .75rem; }
   label { display: block; }
   select { width: 100%; box-sizing: border-box; font: inherit; padding: .75rem; margin: .5rem 0; }
 </style>

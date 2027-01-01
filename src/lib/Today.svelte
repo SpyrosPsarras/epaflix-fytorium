@@ -120,11 +120,11 @@
 </section>
 <style>
   section { margin: 1.5rem 0; }
-  article { padding: 1rem; margin: .75rem 0; border-radius: .75rem; background: white; overflow-wrap: anywhere; }
+  article { padding: 1rem; margin: .75rem 0; border-radius: .75rem; background: var(--card); overflow-wrap: anywhere; }
   article a { font-weight: 600; }
   article p { margin: .25rem 0; }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; align-items: center; }
-  .late { display: inline-block; color: #9f1239; background: #ffe4e6; padding: .15rem .5rem; border-radius: .5rem; }
+  .late { display: inline-block; color: var(--on-error); background: var(--error); padding: .15rem .5rem; border-radius: .5rem; }
   form { display: grid; gap: .75rem; margin: 1rem 0; }
   label { display: grid; gap: .25rem; }
   select { font: inherit; padding: .75rem; max-width: 100%; border-radius: .5rem; }

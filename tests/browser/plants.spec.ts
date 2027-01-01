@@ -37,7 +37,7 @@ test('searches a typo, confirms, adds and edits a plant on a phone', async ({ pa
   await page.goto('/sites/new');
   await page.getByLabel('Name', { exact: true }).fill(siteName);
   await page.getByRole('button', { name: 'Save site', exact: true }).click();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
   await page.getByRole('link', { name: 'Plants', exact: true }).click();
   await page.getByRole('link', { name: 'Add plant', exact: true }).click();
   let releaseCredit!: () => void;

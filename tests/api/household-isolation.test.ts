@@ -46,7 +46,7 @@ const careSource = 'Source care data is fetched once per species for the whole s
 // Every page and API route outside publicRoute(). The leak checks run for shared routes too.
 const cases: Record<string, Case> = {
   'GET /': own(), 'GET /upcoming': own(), 'GET /members': own(), 'GET /import': own(), 'GET /settings': own(),
-  'GET /settings/notifications': own(), 'GET /journal': own(),
+  'GET /more': own(), 'GET /settings/notifications': own(), 'GET /journal': own(),
   'GET /plants': own(), 'GET /plants/new': own(), 'GET /plants/graveyard': own(),
   'GET /plants/[id]': plantPage, 'GET /plants/[id]/settings': plantPage, 'GET /plants/[id]/updates': plantPage,
   'GET /plants/[id]/repot': plantPage, 'GET /plants/[id]/species': plantPage,

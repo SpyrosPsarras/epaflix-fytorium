@@ -1,7 +1,8 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import SiteForm from '$lib/SiteForm.svelte';
 </script>
 
 <svelte:head><title>Create site | Fytorium</title></svelte:head>
-<h1>Create site</h1>
+<TopBar title="Create site" back={{ href: '/sites', label: 'Sites' }} />
 <SiteForm />

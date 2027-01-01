@@ -77,7 +77,7 @@
   .heading { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
   .feed-cards { display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x proximity; padding: .75rem 0; align-items: flex-start; }
   .cards { display: contents; padding: 0; list-style: none; }
-  article { background: white; border-radius: .75rem; padding: 1rem; overflow-wrap: anywhere; box-sizing: border-box; width: clamp(260px, 80vw, 340px); flex-shrink: 0; scroll-snap-align: start; }
+  article { background: var(--card); border-radius: .75rem; padding: 1rem; overflow-wrap: anywhere; box-sizing: border-box; width: clamp(260px, 80vw, 340px); flex-shrink: 0; scroll-snap-align: start; }
   h3, h4 { margin: 0 0 .5rem; }
   h4 { margin-top: .75rem; }
   a, summary { display: inline-block; min-height: 44px; align-content: center; }

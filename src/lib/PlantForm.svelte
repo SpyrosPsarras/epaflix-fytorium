@@ -78,14 +78,14 @@
   <div class="controls"><button disabled={busy || (sites.length === 0 && plant?.status !== 'graveyard')}>{busy ? 'Saving…' : 'Save plant'}</button><a href={plant ? '/plants/' + plant.id : '/plants'}>Cancel</a></div>
 </form>
 <style>
-  form { background: white; border-radius: .75rem; padding: 1rem; }
+  form { background: var(--card); border-radius: .75rem; padding: 1rem; }
   label { display: block; margin: 1rem 0 .25rem; }
-  input:not([type='checkbox']), select { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: .75rem; border: 1px solid #78716c; border-radius: .5rem; background: white; color: inherit; }
-  input:focus-visible, select:focus-visible { outline: 3px solid #ea580c; outline-offset: 2px; }
+  input:not([type='checkbox']), select { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; background: var(--card); color: inherit; }
+  input:focus-visible, select:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   input[type='checkbox'] { width: 1.25rem; height: 1.25rem; }
   .check { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; }
-  fieldset { min-width: 0; margin: 1rem 0; padding: .75rem; border: 1px solid #78716c; border-radius: .5rem; }
+  fieldset { min-width: 0; margin: 1rem 0; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1rem; }
   .controls a { padding: .75rem; }
-  .error { color: #991b1b; }
+  .error { color: var(--error); }
 </style>

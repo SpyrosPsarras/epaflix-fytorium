@@ -34,10 +34,10 @@
   </article>
 {/each}
 <style>
-  article { background: white; border: 1px solid #e7e5e4; border-radius: .75rem; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
+  article { background: var(--card); border: 1px solid var(--divider); border-radius: .75rem; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
   h3 { margin-top: 0; }
-  img { display: block; width: 100%; max-height: 25rem; object-fit: contain; border-radius: .5rem; background: #ffedd5; }
+  img { display: block; width: 100%; max-height: 25rem; object-fit: contain; border-radius: .5rem; background: var(--placeholder); }
   .note { white-space: pre-wrap; }
   .controls { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .error { color: #991b1b; }
+  .error { color: var(--error); }
 </style>

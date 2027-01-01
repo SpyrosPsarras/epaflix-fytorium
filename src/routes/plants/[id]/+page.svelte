@@ -170,18 +170,18 @@
 </section>
 {/if}
 <style>
-  .cover { display: block; width: 100%; height: 16rem; object-fit: contain; border-radius: .75rem; background: #ffedd5; }
-  .placeholder { display: grid; place-items: center; color: #57534e; }
+  .cover { display: block; width: 100%; height: 16rem; object-fit: contain; border-radius: .75rem; background: var(--placeholder); }
+  .placeholder { display: grid; place-items: center; color: var(--muted); }
   h1, section { overflow-wrap: anywhere; }
-  section { background: white; border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
   h2 { margin-top: 0; }
   dt { font-weight: 600; margin-top: .75rem; }
   dd { margin-left: 0; }
   ul { padding-left: 1.25rem; }
   li { margin: .75rem 0; }
   li p { margin: .25rem 0; }
-  .undone, .source { color: #57534e; }
+  .undone, .source { color: var(--muted); }
   summary { cursor: pointer; font-weight: 600; padding: .75rem 0; }
   dd p { margin: .25rem 0; }
-  details { border-top: 1px solid #e7e5e4; }
+  details { border-top: 1px solid var(--divider); }
 </style>

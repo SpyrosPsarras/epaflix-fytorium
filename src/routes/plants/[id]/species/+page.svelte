@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import { goto } from '$app/navigation';
   import SpeciesPicker from '$lib/SpeciesPicker.svelte';
   import type { Candidate } from '$lib/plants';
@@ -21,8 +22,7 @@
   }
 </script>
 <svelte:head><title>Change species | Fytorium</title></svelte:head>
-<p><a href={'/plants/' + data.plant.id + '/settings'}>Plant settings</a></p>
-<h1>Change species</h1>
+<TopBar title="Change species" back={{ href: '/plants/' + data.plant.id + '/settings', label: 'plant settings' }} />
 <p>{data.plant.display_name} is currently {data.plant.scientific_name}. Care history, photos and custom intervals will stay. The schedule will use the new species.</p>
 <SpeciesPicker>
   {#snippet children(candidate, searchId, confirmed)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import CareCard from '$lib/CareCard.svelte';
   import { invalidateAll } from '$app/navigation';
   import { nameLanguages, type NameLanguage } from '$lib/names';
@@ -29,8 +30,7 @@
   }
 </script>
 <svelte:head><title>{data.species.canonical_name} | Fytorium</title></svelte:head>
-<a href="/plants">Plants</a>
-<h1>{data.species.scientific_name}</h1>
+<TopBar title={data.species.scientific_name} back={{ href: '/plants', label: 'Plants' }} />
 <p>GBIF key: {data.species.gbif_key}</p>
 <CareCard outdoorMonths={data.outdoorMonths} gbifKey={data.species.gbif_key} profile={data.care.profile} fetchStates={data.care.fetches} canEdit={data.canEditCare} canRetry={data.canEdit} />
 {#each Object.entries(nameLanguages) as [code, label]}
@@ -71,13 +71,13 @@
 <p><a href={'https://www.gbif.org/species/' + data.species.gbif_key}>Species and names from GBIF (CC BY 4.0)</a></p>
 {#if data.species.names.some(item => item.source === 'wikidata')}<p>Wikidata names are CC0.</p>{/if}
 <style>
-  h1, section { overflow-wrap: anywhere; }
-  section { background: white; border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
+  section { overflow-wrap: anywhere; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
   h2 { margin-top: 0; }
   ul { padding-left: 1.25rem; }
   li { margin: .75rem 0; }
   li button { margin-top: .5rem; }
   label { display: block; margin-top: 1rem; }
-  input, select { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; border: 1px solid #78716c; border-radius: .5rem; margin-bottom: 1rem; }
-  input:focus-visible, select:focus-visible { outline: 3px solid #ea580c; outline-offset: 2px; }
+  input, select { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; margin-bottom: 1rem; }
+  input:focus-visible, select:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 </style>

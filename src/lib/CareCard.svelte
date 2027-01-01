@@ -103,8 +103,8 @@
   {/each}
 </section>
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
-  article { border-top: 1px solid #d6d3d1; padding: .5rem 0; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
+  article { border-top: 1px solid var(--divider); padding: .5rem 0; }
   h3 { margin-bottom: .5rem; }
   p { margin: .5rem 0; }
   label, input, select { display: block; width: 100%; box-sizing: border-box; }

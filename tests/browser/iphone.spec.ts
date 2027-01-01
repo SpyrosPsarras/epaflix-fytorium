@@ -104,7 +104,7 @@ test('adds a plant, then Done and Undo', async ({ page }) => {
   await page.getByRole('link', { name: 'Plants', exact: true }).click();
   await expect(page.getByRole('article').filter({ hasText: nickname })).toContainText(siteName);
 
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
   const row = page.locator('article[data-task-type="water"]').filter({ has: page.getByRole('link', { name: nickname, exact: true }) });
   await expect(row).toContainText('Due today');
   await row.getByRole('button', { name: 'Done', exact: true }).click();

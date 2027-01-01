@@ -130,11 +130,11 @@
 <p>Names from <a href="https://www.gbif.org">GBIF</a> (CC BY 4.0) and <a href="https://www.wikidata.org">Wikidata</a> (CC0).</p>
 <style>
   label { display: block; margin-top: 1rem; }
-  input { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; border: 1px solid #78716c; border-radius: .5rem; margin-bottom: 1rem; }
-  input:focus-visible { outline: 3px solid #ea580c; outline-offset: 2px; }
-  article, section { background: white; border-radius: .75rem; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
+  input { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; margin-bottom: 1rem; }
+  input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  article, section { background: var(--card); border-radius: .75rem; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
   section button { margin: .25rem; }
   li { overflow-wrap: anywhere; margin-bottom: .5rem; }
   .candidate { display: grid; grid-template-columns: minmax(0, min(35%, 10rem)) minmax(0, 1fr); gap: 1rem; }
-  .error { color: #991b1b; }
+  .error { color: var(--error); }
 </style>

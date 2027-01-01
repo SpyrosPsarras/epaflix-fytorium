@@ -51,8 +51,8 @@
 </form>
 <style>
   label { display: block; margin: 1rem 0 .25rem; }
-  input, select, textarea { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: .75rem; border: 1px solid #78716c; border-radius: .5rem; background: white; color: inherit; }
-  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #ea580c; outline-offset: 2px; }
+  input, select, textarea { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; background: var(--card); color: inherit; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   button { margin-top: 1rem; }
-  .error { color: #991b1b; }
+  .error { color: var(--error); }
 </style>

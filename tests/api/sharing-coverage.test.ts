@@ -88,7 +88,7 @@ const expectations: Record<string, Record<string, number[]>> = {
 const pages: Record<string, number[]> = {
   '/': [200, 200, 200, 200, 303, 303], '/upcoming': [200, 200, 200, 200, 303, 303],
   '/members': ownerOnly(200, 303), '/import': ownerOnly(200, 303), '/settings': ownerOnly(200, 303),
-  '/settings/notifications': self(200, 303), '/journal': edit(200, 303),
+  '/more': self(200, 303), '/settings/notifications': self(200, 303), '/journal': edit(200, 303),
   '/plants': edit(200, 303), '/plants/new': edit(200, 303), '/plants/graveyard': edit(200, 303),
   '/plants/[id]': shared(200, 303), '/plants/[id]/settings': edit(200, 303),
   '/plants/[id]/updates': edit(200, 303), '/plants/[id]/repot': edit(200, 303), '/plants/[id]/species': edit(200, 303),

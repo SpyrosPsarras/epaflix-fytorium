@@ -141,7 +141,8 @@ test('sitter Today and Upcoming page data and task APIs contain only the public 
     const response = await returning.request((path === '/' ? path : path + '/') + '__data.json');
     expect(response.status).toBe(200);
     const body = await response.json();
-    const data = pageNode(body.nodes.find((node: any) => node?.type === 'data'));
+    const [layout, data] = body.nodes.filter((node: any) => node?.type === 'data').map(pageNode);
+    expect(layout).toEqual({ role: 'sitter' });
     only(data, path === '/' ? ['identity', 'plantCount', 'tasks', 'feed'] : ['identity', 'tasks']);
     if (path === '/') expect(Object.keys(data.feed)).toEqual(['cards']);
     list(data.tasks);

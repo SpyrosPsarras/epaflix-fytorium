@@ -63,7 +63,7 @@
 </section>
 {/if}
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
   h2 { margin-top: 0; }
   ul { padding-left: 1.25rem; }
   li { margin-bottom: 1rem; }
