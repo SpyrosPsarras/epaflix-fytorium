@@ -25,8 +25,14 @@ jobs:
         run: ./scripts/container test:unit
       - name: API tests
         run: ./scripts/container test:api
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fytorium:install .
+      - run: ./scripts/smoke-compose fytorium:install
   image:
-    needs: test
+    needs: [test, install]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

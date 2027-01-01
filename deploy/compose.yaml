@@ -1,0 +1,76 @@
+# Runs Fytorium for real use. Setup steps: docs/install.md
+name: fytorium
+
+services:
+  app:
+    image: ${FYTORIUM_IMAGE:-ghcr.io/spyrospsarras/fytorium:latest}
+    restart: unless-stopped
+    ports:
+      - "${FYTORIUM_LISTEN:-127.0.0.1:3000}:3000"
+    environment:
+      ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+      HOUSEHOLD_TIMEZONE: ${HOUSEHOLD_TIMEZONE:-Europe/Oslo}
+      NEW_HOUSEHOLDS: ${NEW_HOUSEHOLDS:-false}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Set OIDC_ISSUER in .env}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?Set OIDC_CLIENT_ID in .env}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?Set OIDC_CLIENT_SECRET in .env}
+      OIDC_REDIRECT_URL: ${ORIGIN}/auth/callback
+      DATABASE_URL: postgres://fytorium:${POSTGRES_PASSWORD}@postgres:5432/fytorium?sslmode=disable
+      MINIO_ENDPOINT: http://photos:7070
+      MINIO_BUCKET: fytorium
+      MINIO_ACCESS_KEY: fytorium
+      MINIO_SECRET_KEY: ${PHOTOS_PASSWORD}
+      PLANTNET_API_KEY: ${PLANTNET_API_KEY:-}
+      PERENUAL_API_KEY: ${PERENUAL_API_KEY:-}
+      OPEN_PLANTBOOK_API_KEY: ${OPEN_PLANTBOOK_API_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      photos:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:3000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fytorium
+      POSTGRES_DB: fytorium
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the temporary first-start server listens only on its socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, fytorium, -d, fytorium]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  # S3-compatible server that keeps photos as plain files in the volume.
+  photos:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    entrypoint: [sh, -c, "mkdir -p /data/fytorium && exec versitygw posix /data"]
+    environment:
+      ROOT_ACCESS_KEY: fytorium
+      ROOT_SECRET_KEY: ${PHOTOS_PASSWORD:?Set PHOTOS_PASSWORD in .env}
+      VGW_PORT: ":7070"
+      VGW_HEALTH: /health
+    volumes:
+      - photos:/data
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:7070/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  database:
+  photos:

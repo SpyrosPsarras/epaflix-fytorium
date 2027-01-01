@@ -1,0 +1,50 @@
+#!/bin/sh
+# Starts deploy/compose.yaml from empty and checks health, photo storage and that data survives a restart.
+set -eu
+cd "$(dirname "$0")/.."
+export FYTORIUM_IMAGE="${1:?usage: smoke-compose <image>}"
+env_file=$(mktemp)
+compose() { docker compose -p fytorium-smoke --env-file "$env_file" -f deploy/compose.yaml "$@"; }
+cleanup() {
+  status=$?
+  [ "$status" = 0 ] || compose logs --tail 50 || true
+  compose down --volumes >/dev/null 2>&1 || true
+  rm -f "$env_file"
+}
+trap cleanup EXIT
+
+cp deploy/.env.example "$env_file"
+if compose config -q 2>/dev/null; then echo 'An unfilled .env must be refused' >&2; exit 1; fi
+set_value() { sed -i "s|^$1=.*|$1='$2'|" "$env_file"; }
+set_value ORIGIN https://plants.example.com
+set_value OIDC_ISSUER https://identity.example
+set_value OIDC_CLIENT_ID synthetic-client
+set_value OIDC_CLIENT_SECRET 'synthetic$secret'
+set_value POSTGRES_PASSWORD "$(openssl rand -hex 32)"
+set_value PHOTOS_PASSWORD "$(openssl rand -hex 32)"
+
+photo() {
+  compose exec -T app node --input-type=module -e "
+    import { Client } from 'minio';
+    const url = new URL(process.env.MINIO_ENDPOINT), bucket = process.env.MINIO_BUCKET, key = 'smoke/photo.jpg';
+    const client = new Client({ endPoint: url.hostname, port: Number(url.port), useSSL: false, accessKey: process.env.MINIO_ACCESS_KEY, secretKey: process.env.MINIO_SECRET_KEY });
+    if ('$1' === 'write') await client.putObject(bucket, key, Buffer.from('synthetic'));
+    let text = '';
+    for await (const chunk of await client.getObject(bucket, key)) text += chunk;
+    if (text !== 'synthetic') throw new Error('Photo did not survive');
+    if ('$1' === 'delete' && (await client.removeObjects(bucket, [key])).length) throw new Error('Photo was not deleted');
+  "
+}
+compose up -d --wait
+[ "$(compose exec -T app printenv OIDC_CLIENT_SECRET)" = 'synthetic$secret' ]
+photo write
+compose exec -T postgres psql -qU fytorium -c 'CREATE TABLE smoke_marker ()'
+# The commands from docs/install.md.
+compose exec -T app node node_modules/web-push/src/cli.js generate-vapid-keys | grep -q 'Public Key'
+compose exec -T postgres pg_dump -U fytorium -Fc fytorium | compose exec -T postgres pg_restore -l | grep -q smoke_marker
+compose exec -T photos tar -C /data -cz fytorium | tar -tz | grep -q smoke/photo.jpg
+compose down
+compose up -d --wait
+photo delete
+compose exec -T postgres psql -qU fytorium -c 'DROP TABLE smoke_marker'
+echo 'Compose smoke passed: settings required, healthy start, photos, backup commands, data kept after restart.'
