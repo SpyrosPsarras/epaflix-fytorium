@@ -80,6 +80,8 @@ export function taskActions(rows: () => ListedTask[], reloadAlways = false) {
     await run([key, ...shown], at, async () => {
       const undone = await post(event.batch_id ? '/api/task-batches/' + event.batch_id + '/undo' : '/api/care-events/' + event.id + '/undo');
       results = Object.fromEntries(Object.entries(results).filter(([, done]) => undoKey(done.event) !== key));
+      // A kept id of an action whose answer was lost would replay the action undone here instead of doing it again.
+      for (const [request, id] of Object.entries(requestIds)) if (id === event.request_id || id === event.batch_id) delete requestIds[request];
       show({ text: undoneText(event, plantName, undone.restored.length) }, at);
       await reload();
     });

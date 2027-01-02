@@ -347,6 +347,42 @@ test('a second tap never completes a task twice, and a failed request keeps the 
   }
 });
 
+test('after a lost answer, Undo and the same tap again really repeat the action', async ({ page }) => {
+  try {
+    const { plantId, row } = await addSproutOnMay1(page, 'lost answer');
+    await logInOnJune5(page);
+    await page.goto('/');
+    const button = (type: string, name: string | RegExp) => row(type).getByRole('button', { name, exact: true });
+    const completions = async () => (await (await page.request.get(`/api/plants/${plantId}/history`)).json())
+      .filter((event: { task_type: string; undone_at: string | null }) => event.task_type === 'water' && !event.undone_at);
+    for (const [url, tap] of [
+      [`**/api/plants/${plantId}/tasks/water/complete`, button('water', 'Done')],
+      ['**/api/tasks/water/complete-all', page.getByRole('button', { name: 'Handle all tasks', exact: true }).first()],
+    ] as const) {
+      // The server saves the action, but its answer never arrives.
+      await page.route(url, async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+      await tap.click();
+      await expect(page.getByRole('alert')).toContainText('Could not reach Fytorium.');
+      expect(await completions()).toHaveLength(1);
+      // Undoing another task loads the list again, which shows the saved action.
+      await button('clean_leaves', 'Done').click();
+      await button('clean_leaves', 'Undo').click();
+      const undo = button('water', /^Undo/);
+      await undo.click();
+      await expect(button('water', 'Done')).toBeEnabled();
+      expect(await completions()).toHaveLength(0);
+      await tap.click();
+      await expect(undo).toBeEnabled();
+      expect(await completions()).toHaveLength(1);
+      await undo.click();
+      await expect(button('water', 'Done')).toBeEnabled();
+    }
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.request.post('/__test/clock', { data: { action: 'reset' } });
+  }
+});
+
 test('Handle all tasks completes one care type, and the receipt names and undoes the whole batch', async ({ page }, testInfo) => {
   try {
     const { name, siteName, plantId, row } = await addSproutOnMay1(page, 'batch');

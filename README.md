@@ -57,7 +57,7 @@ The UI and API tests use the same JSON endpoints: `GET /api/sites`, `POST /api/s
 
 ## Plants
 
-Open the **Plants** tab, then **Add plant**. Search by name, choose a candidate and confirm uncertain matches before filling in its site, optional nickname, cultivar and birthday, pot and plant attributes. The plant page links to its settings and to the site's plant list. Site settings are now at /sites/:id/edit. Plants is a photo grid grouped by site. Search matches the display name, scientific name and site. A tile shows the cover photo or the name's initial, and how late its latest task is within the saved Today filter.
+Open the **Plants** tab, then **Add plant**. Search by name, choose a candidate and confirm uncertain matches before filling in its site, optional nickname, cultivar and birthday, pot and plant attributes. The plant page links to its settings and to the site's plant list. Site settings are now at /sites/:id/edit. Plants is a photo grid grouped by site. Search matches the display name, scientific name and site. A tile shows the cover photo or the name's initial, and how many days its most overdue task is late.
 
 API endpoints: `GET /api/species`, `GET /api/species/search?q=...`, `GET /api/plants` with optional `site_id` or `count=true` for a count only, `POST /api/plants`, and `GET` or `PUT /api/plants/:id`. Search returns `search_id` and candidates, each with a nullable `common_name` in the requested language, falling back to English. POST carries `search_id`, the chosen `gbif_key`, `confirmed: true` when required, and the plant attributes. PUT replaces the attributes without changing the species. Every page and endpoint requires a household session.
 

@@ -153,6 +153,8 @@ test('plants are a photo grid grouped by site and a plant opens with its large p
     });
     expect(uploaded.status()).toBe(201);
     await page.request.post('/__test/clock', { data: { action: 'set', at: '2026-05-04T12:00:00Z' } });
+    // Late labels do not follow Today's location filter.
+    expect((await page.request.put('/api/tasks/settings', { data: { sort: 'task', filter: 'outdoor', show_completed: false } })).status()).toBe(200);
     await page.goto('/plants');
     const search = page.getByLabel('Search plants', { exact: true });
     await search.fill(suffix);
@@ -232,6 +234,7 @@ test('plants are a photo grid grouped by site and a plant opens with its large p
     await expect(page.getByRole('article')).toHaveCount(2);
     await shots('look-site');
   } finally {
+    await page.request.put('/api/tasks/settings', { data: { sort: 'task', filter: 'all', show_completed: false } });
     await page.request.post('/__test/clock', { data: { action: 'reset' } });
   }
 });
