@@ -4,7 +4,6 @@
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
 </script>
-<svelte:head><title>Plant journal | Fytorium</title></svelte:head>
-<TopBar title="Plant journal" />
-<p>All photo updates, newest taken date first.</p>
-<PhotoUpdates updates={data.updates} />
+<svelte:head><title>Journal | Fytorium</title></svelte:head>
+<TopBar title="Journal" />
+<PhotoUpdates updates={data.updates} showPlant />

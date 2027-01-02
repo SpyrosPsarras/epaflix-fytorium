@@ -1,4 +1,5 @@
 import type { Health } from './photos';
+import type { TaskList } from './tasks';
 
 export const plantChoices = {
   pot_type: ['plastic', 'terracotta', 'ceramic', 'glass', 'metal', 'wood', 'fabric', 'in_ground', 'other'],
@@ -36,3 +37,24 @@ export type Candidate = {
   matched_name?: string; matched_language?: import('./names').NameLanguage;
 } & ({ source: 'identification'; score: number } | { source?: undefined; score?: undefined });
 export type SpeciesSearch = { search_id: string; candidates: Candidate[] };
+
+// By site id, so two sites with one name stay apart. Plants keep the server's order.
+export function plantsBySite(plants: Plant[]) {
+  const groups = new Map<string | null, { siteId: string | null; siteName: string | null; plants: Plant[] }>();
+  for (const plant of plants) {
+    const group = groups.get(plant.site_id);
+    if (group) group.plants.push(plant);
+    else groups.set(plant.site_id, { siteId: plant.site_id, siteName: plant.site_name, plants: [plant] });
+  }
+  return [...groups.values()].sort((a, b) => Number(a.siteId === null) - Number(b.siteId === null) || (a.siteName ?? '').localeCompare(b.siteName ?? '', 'en'));
+}
+export function lateDaysByPlant(tasks: TaskList) {
+  const late: Record<string, number> = {};
+  for (const task of tasks.sections.flatMap(section => section.tasks)) {
+    if (task.status === 'due' && task.lateDays > 0 && !task.completed_event) late[task.plant_id] = Math.max(late[task.plant_id] ?? 0, task.lateDays);
+  }
+  return late;
+}
+export function lateLabel(days: number) {
+  return days < 60 ? `${days}d late` : `${Math.floor(days / 30)}mo late`;
+}

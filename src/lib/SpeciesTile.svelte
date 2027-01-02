@@ -15,7 +15,7 @@
   p { color: var(--primary); font-weight: bold; margin-bottom: 0; }
   .choose { display: inline-block; padding: .75rem 1rem; border-radius: .5rem; border: 1px solid var(--outline); background: var(--card); color: var(--primary); font-weight: normal; }
   button { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; border-radius: .5rem; cursor: pointer; }
-  button:hover { background: var(--selected); }
+  .tile:has(button:enabled:hover) { background: var(--selected); }
   button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   button:disabled { cursor: default; }
   .tile:has(button:disabled) .choose { opacity: .5; }

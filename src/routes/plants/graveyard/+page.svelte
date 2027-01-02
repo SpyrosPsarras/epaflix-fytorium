@@ -6,5 +6,4 @@
 </script>
 <svelte:head><title>Graveyard | Fytorium</title></svelte:head>
 <TopBar title="Graveyard" back={{ href: '/plants', label: 'Plants' }} />
-<p>History and photos stay here, without care tasks. Open a plant to restore it.</p>
-<PlantList plants={data.plants} />
+<PlantList plants={data.plants} note="History and photos stay here, without care tasks. Open a plant to restore it."><p>No plants in the graveyard.</p></PlantList>

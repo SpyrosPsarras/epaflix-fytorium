@@ -4,4 +4,4 @@
   let { data }: { data: PageData } = $props();
 </script>
 <svelte:head><title>Upcoming | Fytorium</title></svelte:head>
-<Today list={data.tasks} sitter={data.identity.member.role === 'sitter'} memberId={data.identity.member.id} />
+<Today list={data.tasks} role={data.identity.member.role} />

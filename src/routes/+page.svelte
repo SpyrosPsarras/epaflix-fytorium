@@ -13,21 +13,15 @@
   }
 </script>
 <svelte:head><title>Fytorium</title></svelte:head>
-<header><img src="/icon.svg" width="48" height="48" alt="" /><h1>Fytorium</h1></header>
+<Today list={data.tasks} role={data.identity.member.role} noPlants={data.plantCount === 0} next={'next' in data ? data.next : null}>
   {#if homeScreenHint}
   <aside aria-label="Add to home screen"><p>Use Fytorium like an app. In Safari, tap Share, then Add to Home Screen. <a href="/settings/notifications">Notifications</a> need this too.</p><button onclick={dismissHint}>Do not show again</button></aside>
-  {/if}
-  <p>{data.identity.household.name} · {data.identity.member.role}</p>
-  {#if data.identity.member.role !== 'sitter'}
-  <section><h2>{data.plantCount === 0 ? 'No plants yet' : data.plantCount + (data.plantCount === 1 ? ' plant' : ' plants')}</h2><p><a href="/plants">Open your plant collection</a></p></section>
   {/if}
   {#if data.feed}
     <HomeFeed cards={data.feed.cards} weather={'weather' in data.feed ? data.feed.weather : undefined} sitter={data.identity.member.role === 'sitter'} />
   {/if}
-  <div id="today">{#if data.plantCount > 0 && data.tasks}<Today list={data.tasks} sitter={data.identity.member.role === 'sitter'} memberId={data.identity.member.id} />{/if}</div>
+</Today>
 <style>
-  header { display: flex; gap: .75rem; align-items: center; }
-  section { padding: 2rem 1rem; margin: 2rem 0; background: var(--card); border-radius: .75rem; text-align: center; }
-  aside { padding: 1rem; margin: 1rem 0; background: var(--card); border-radius: .75rem; }
+  aside { padding: 1rem; margin-bottom: 1rem; background: var(--card); border-radius: 1.5rem; }
   aside p { margin-top: 0; }
 </style>

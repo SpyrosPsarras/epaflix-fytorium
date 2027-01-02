@@ -11,4 +11,4 @@
 <p><a href={'/sites/' + data.site.id + '/edit'}>Edit site</a> · <a href="/plants/new">Add plant</a></p>
 <CustomTaskSettings tasks={data.customTasks} siteId={data.site.id} />
 <h2>Plants on this site</h2>
-<PlantList plants={data.plants} />
+<PlantList plants={data.plants} late={data.late} sites={false}><p>No plants here yet.</p></PlantList>

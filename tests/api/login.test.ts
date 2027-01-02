@@ -19,7 +19,7 @@ test('first OIDC login creates the household and its owner', async () => {
     member: { role: 'owner' },
   });
   const home = await fetch(harness.base, { headers: { cookie } });
-  expect(await home.text()).toContain('No plants yet');
+  expect(await home.text()).toContain('Add your first plant');
   expect(callback.headers.getSetCookie().join(';')).toContain('HttpOnly');
   expect(callback.headers.getSetCookie().join(';')).toContain('SameSite=Lax');
   for (const name of ['fytorium_login', 'fytorium_invite']) {
