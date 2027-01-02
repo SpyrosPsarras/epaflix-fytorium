@@ -35,7 +35,7 @@
   }
 </script>
 {#if report.locationSet || report.lastRainBatch || rainOnly}
-<section aria-labelledby={rainOnly ? undefined : "weather-title"}>
+<section class:inner={rainOnly} aria-labelledby={rainOnly ? undefined : "weather-title"}>
   {#if !rainOnly}
   <h2 id="weather-title">Weather</h2>
   {#if report.unavailableSince}<p role="status">Weather unavailable since {report.unavailableSince}. Showing last good data where available.</p>
@@ -63,9 +63,9 @@
 </section>
 {/if}
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+  section { background: var(--card); border-radius: 1.5rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+  .inner { padding: 0; margin: 0; }
   h2 { margin-top: 0; }
   ul { padding-left: 1.25rem; }
   li { margin-bottom: 1rem; }
-  button { min-height: 44px; }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import { goto } from '$app/navigation';
   import { plantChoices, plantLabels } from '$lib/plants';
   import type { PageData } from './$types';
@@ -23,8 +24,7 @@
   }
 </script>
 <svelte:head><title>Repot {data.plant.display_name} | Fytorium</title></svelte:head>
-<a href={'/plants/' + data.plant.id}>Back to plant</a>
-<h1>Repot {data.plant.display_name}</h1>
+<TopBar title={'Repot ' + data.plant.display_name} back={{ href: '/plants/' + data.plant.id, label: 'plant' }} />
 <p>Save the new pot and soil and record repotting today. Undo restores the previous pot and schedule.</p>
 <form onsubmit={save}>
   {#each ['pot_type', 'soil_type'] as field}
@@ -41,8 +41,7 @@
   <button disabled={busy}>Save repot</button>
 </form>
 <style>
-  h1 { overflow-wrap: anywhere; }
-  form { display: grid; gap: .75rem; background: white; padding: 1rem; border-radius: .75rem; }
+  form { display: grid; gap: .75rem; background: var(--card); padding: 1rem; border-radius: .75rem; }
   label { display: grid; gap: .25rem; }
-  select, input { box-sizing: border-box; font: inherit; width: 100%; padding: .75rem; border: 1px solid #a8a29e; border-radius: .5rem; }
+  select, input { box-sizing: border-box; font: inherit; width: 100%; padding: .75rem; border: 1px solid var(--outline); border-radius: .5rem; }
 </style>

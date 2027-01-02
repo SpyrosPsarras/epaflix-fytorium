@@ -19,7 +19,7 @@
   {/if}
 </article>
 <style>
-  article { border-top: 1px solid #d6d3d1; padding: .5rem 0; overflow-wrap: anywhere; }
+  article { border-top: 1px solid var(--divider); padding: .5rem 0; overflow-wrap: anywhere; }
   dt { font-weight: 600; }
   dd { margin: .25rem 0 1rem; }
 </style>

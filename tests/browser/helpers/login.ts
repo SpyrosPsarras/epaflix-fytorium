@@ -6,5 +6,5 @@ export async function logIn(page: Page, subject: string, claims?: { name?: strin
   await page.getByPlaceholder('Enter any user/subject').fill(subject);
   if (claims) await page.locator('textarea[name=claims]').fill(JSON.stringify(claims));
   await page.getByRole('button', { name: 'Sign-in', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
 }

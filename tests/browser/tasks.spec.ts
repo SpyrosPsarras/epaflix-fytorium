@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { logIn } from './helpers/login';
-import { addPlantForSite } from './helpers/plants';
+import { addPlantForSite, openCare } from './helpers/plants';
 
 test('sees late watering, completes, undoes and checks the member history on a phone', async ({ page }, testInfo) => {
   const name = 'Test watering sprout ' + randomUUID();
@@ -33,6 +33,7 @@ test('sees late watering, completes, undoes and checks the member history on a p
     await expect(row).toContainText('3d late');
     await screenshot('watering-today-restored.png');
     await row.getByRole('link', { name, exact: true }).click();
+    await openCare(page, 'Water');
     await expect(page.getByText('Next watering: 2026-10-25', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Care history', exact: true })).toBeVisible();
     const history = page.getByRole('region', { name: 'Care history', exact: true });

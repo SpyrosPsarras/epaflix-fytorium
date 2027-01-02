@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import PlantForm from '$lib/PlantForm.svelte';
   import CustomTaskSettings from '$lib/CustomTaskSettings.svelte';
   import { goto } from '$app/navigation';
@@ -45,9 +46,8 @@
   }
 </script>
 <svelte:head><title>Plant settings | Fytorium</title></svelte:head>
-<h1>Plant settings</h1>
+<TopBar title="Plant settings" back={{ href: '/plants/' + data.plant.id, label: 'plant' }} />
 <p>{data.plant.display_name} · {data.plant.scientific_name}</p>
-<p><a href={'/plants/' + data.plant.id}>Back to plant</a></p>
 {#if failure}<p role="alert">{failure}</p>{/if}
 <section aria-labelledby="lifecycle-title">
   <h2 id="lifecycle-title">Plant lifecycle</h2>
@@ -90,7 +90,7 @@
 <CustomTaskSettings tasks={data.customTasks} plantId={data.plant.id} />
 {#key data.plant.id}<PlantForm plant={data.plant} sites={data.sites} />{/key}
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
   h2 { margin-top: 0; }
   #confirm-name { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; margin: .5rem 0; }
   .delete-controls { display: flex; flex-wrap: wrap; gap: .5rem; }

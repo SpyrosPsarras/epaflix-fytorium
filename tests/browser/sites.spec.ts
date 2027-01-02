@@ -5,6 +5,8 @@ import { addPlantForSite } from './helpers/plants';
 
 test('creates, edits, lists and deletes a site on a phone', async ({ page }, testInfo) => {
   await logIn(page, 'synthetic-browser-owner');
+  await page.getByRole('link', { name: 'Plants', exact: true }).click();
+  await page.getByLabel('More options', { exact: true }).click();
   await page.getByRole('link', { name: 'Sites', exact: true }).click();
   await page.getByRole('link', { name: 'Create site', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Test browser room');

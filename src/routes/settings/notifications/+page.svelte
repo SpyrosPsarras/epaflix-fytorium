@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import { invalidateAll } from '$app/navigation';
   import FeedSettings from '$lib/FeedSettings.svelte';
   import { iosMode, type IosMode } from '$lib/ios';
@@ -81,8 +82,7 @@
   }
 </script>
 <svelte:head><title>Notifications | Fytorium</title></svelte:head>
-<a href="/">Today</a>
-<h1>Notifications</h1>
+<TopBar title="Notifications" back={{ href: '/more', label: 'More' }} />
 <p>These choices are yours. Enable each device separately.</p>
 <section>
   <h2>Android app</h2>
@@ -128,7 +128,7 @@
 {#if failure}<p role="alert">{failure}</p>{/if}
 {#if message}<p role="status">{message}</p>{/if}
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
   label { display: flex; align-items: center; gap: .5rem; margin: .75rem 0; }
   input[type=checkbox] { width: auto; }
   input[type=time] { width: 8rem; }

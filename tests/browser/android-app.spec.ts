@@ -21,7 +21,7 @@ test('every role can find Android releases and Obtainium in personal settings', 
       await expect(member).toHaveURL(url => url.pathname === '/default/authorize');
       await member.getByPlaceholder('Enter any user/subject').fill('synthetic-android-' + role + '-' + randomUUID());
       await member.getByRole('button', { name: 'Sign-in', exact: true }).click();
-      await expect(member.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
+      await expect(member.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
       await checkLinks(member);
     } finally { await context.close(); }
   }

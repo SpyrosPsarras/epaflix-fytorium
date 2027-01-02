@@ -1,10 +1,10 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
 </script>
 <svelte:head><title>Unmatched species | Fytorium</title></svelte:head>
-<a href="/settings">Settings</a>
-<h1>Open Plantbook unmatched species</h1>
+<TopBar title="Open Plantbook unmatched species" back={{ href: '/more', label: 'More' }} />
 <p>Rule estimates and other sources still apply. Open a species card to retry its match.</p>
 <ul>
   {#each data.species as species}

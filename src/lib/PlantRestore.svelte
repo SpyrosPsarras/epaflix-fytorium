@@ -20,7 +20,8 @@
   }
 </script>
 <form onsubmit={restore}>
-  <p>Restore this plant to active lists and care tasks. Its history and photos stay.</p>
+  <h2>Care</h2>
+  <p>Care pauses in the graveyard. Restore {plant.display_name} to bring its tasks back. Its history and photos stay.</p>
   <label for="restore-site">Restore to site</label>
   <select id="restore-site" bind:value={siteId} required>
     <option value="">Choose a site</option>
@@ -31,7 +32,9 @@
   <button disabled={busy || !siteId}>{busy ? 'Restoring…' : 'Restore plant'}</button>
 </form>
 <style>
-  form { padding: 1rem; background: white; border-radius: .75rem; }
+  form { padding: 1rem; margin-top: 1rem; background: var(--card); border-radius: 1.5rem; overflow-wrap: anywhere; }
+  h2 { margin: 0; font-size: 1.375rem; font-weight: 400; }
+  button { border: 0; background: var(--primary); color: var(--on-primary); }
   label { display: block; }
   select { width: 100%; box-sizing: border-box; font: inherit; padding: .75rem; margin: .5rem 0; }
 </style>

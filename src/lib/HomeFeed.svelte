@@ -14,14 +14,15 @@
     return () => clearInterval(timer);
   });
 </script>
+{#if cards.length}
 <section aria-labelledby="home-feed-title">
-  <div class="heading"><h2 id="home-feed-title">Home feed</h2>{#if !sitter}<a href="/settings/notifications#feed-settings">Customize my feed</a>{/if}</div>
+  <h2 id="home-feed-title" class="visually-hidden">Home feed</h2>
   <div class="feed-cards">
   <div class="cards">
     {#each cards as card (card.id)}
       {#if card.kind === 'late_tasks'}
         <article aria-label="Late tasks"><h3><a href={card.href}>{card.count} {card.count === 1 ? 'task is' : 'tasks are'} late</a></h3>
-          <p>{#each card.plants as plant, i}{#if i > 0}, {/if}<a href={'/plants/' + plant.id}>{plant.name}</a>{/each}</p>
+          <p>{#each card.plants as plant, i}{#if i > 0}{', '}{/if}<a href={'/plants/' + plant.id}>{plant.name}</a>{/each}</p>
           {#if card.href === '/#today'}<p><a href={card.href}>See all in Today</a></p>{/if}
         </article>
       {:else if card.kind === 'current_weather'}
@@ -70,18 +71,21 @@
       {/if}
     {/each}
   </div>
+  {#if !sitter}<a class="customize" href="/settings/notifications#feed-settings">Customize my feed</a>{/if}
   </div>
 </section>
+{/if}
 <style>
-  section { margin: 1.5rem 0; }
-  .heading { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
-  .feed-cards { display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x proximity; padding: .75rem 0; align-items: flex-start; }
+  section { position: relative; margin-bottom: 1rem; }
+  .feed-cards { display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 3px; padding: 3px; margin: -3px; align-items: flex-start; }
   .cards { display: contents; padding: 0; list-style: none; }
-  article { background: white; border-radius: .75rem; padding: 1rem; overflow-wrap: anywhere; box-sizing: border-box; width: clamp(260px, 80vw, 340px); flex-shrink: 0; scroll-snap-align: start; }
-  h3, h4 { margin: 0 0 .5rem; }
+  article { background: var(--card); border-radius: 1rem; padding: .25rem 1rem .5rem; overflow-wrap: anywhere; box-sizing: border-box; width: clamp(260px, 80vw, 340px); flex-shrink: 0; scroll-snap-align: start; }
+  .customize { flex: none; align-self: center; padding: 0 .75rem; font-size: .875rem; font-weight: 500; }
+  h3, h4 { margin: 0; font-size: 1rem; font-weight: 500; }
   h4 { margin-top: .75rem; }
-  a, summary { display: inline-block; min-height: 44px; align-content: center; }
+  a, summary { display: inline-block; min-height: 48px; align-content: center; text-decoration: none; }
   .card-body { display: block; }
   details ul { padding-left: 1.25rem; }
-  p { margin: .5rem 0; }
+  p { margin: .25rem 0; }
+  p:has(a) { margin: 0; }
 </style>

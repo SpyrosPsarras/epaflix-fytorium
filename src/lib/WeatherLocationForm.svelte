@@ -35,7 +35,7 @@
   {:else}<p>{location?.label ?? (location ? 'Location set.' : 'No location set.')} Only the owner can change it.</p>{/if}
 </section>
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
   h2 { margin-top: 0; }
   label { display: block; margin-top: .75rem; }
   input { box-sizing: border-box; width: 100%; padding: .75rem; font: inherit; }

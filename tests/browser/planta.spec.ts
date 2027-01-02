@@ -9,7 +9,8 @@ test('imports Planta plants with fuzzy confirmation, cover photos and continued 
   await logIn(page, 'synthetic-browser-owner');
   await page.request.post('/__test/clock', { data: { action: 'set', at: '2026-06-10T12:00:00Z' } });
   try {
-    await page.getByRole('link', { name: 'Import from Planta', exact: true }).click();
+    await page.getByRole('link', { name: 'More', exact: true }).click();
+    await page.getByRole('link', { name: /^Import from Planta/ }).click();
     await expect(page.getByText('A new fetch replaces this review. Re-running updates Planta-sourced species, cultivar, site, pot and soil, even if you edited them here. A name you give a plant in Fytorium stays until its name in Planta changes. Local settings stay. Covers are downloaded only once.', { exact: true })).toBeVisible();
     await expect(page.getByText(/nickname/i)).toHaveCount(0);
     await page.getByLabel('One-time app code', { exact: true }).fill('synthetic-browser-import');

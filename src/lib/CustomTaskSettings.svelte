@@ -48,10 +48,10 @@
   <p>Deleting a task removes its reminders everywhere. Its name and care events stay in history.</p>
 </section>
 <style>
-  section { background: white; border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+  section { background: var(--card); border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
   h2 { margin-top: 0; }
   form, label { display: grid; gap: .5rem; }
-  form { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid #e7e5e4; }
+  form { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid var(--divider); }
   input { min-width: 0; box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 </style>

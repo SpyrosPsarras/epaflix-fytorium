@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { logIn } from './helpers/login';
+import { openCare } from './helpers/plants';
 
 test('species care arrives after add, then an override reaches the card and Based on on a phone', async ({ page }, testInfo) => {
   test.setTimeout(90000);
@@ -40,6 +41,7 @@ test('species care arrives after add, then an override reaches the card and Base
     const perenualBasis = page.getByRole('region', { name: 'Based on', exact: true });
     await perenualBasis.getByText('Water', { exact: true }).click();
     await expect(perenualBasis).toContainText('Source: perenual');
+    await openCare(page, 'Water');
     await expect(page.getByText('Every 9 days', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Species care and names', exact: true }).click();
     await water.getByText('Override watering interval in days', { exact: true }).click();
@@ -53,6 +55,7 @@ test('species care arrives after add, then an override reaches the card and Base
     await basis.getByText('Water', { exact: true }).click();
     await expect(basis).toContainText('Source: override');
     await expect(basis).toContainText('20');
+    await openCare(page, 'Water');
     await expect(page.getByText('Every 15 days', { exact: true })).toBeVisible();
     await screenshot('species-care-based-on.png');
   } finally {

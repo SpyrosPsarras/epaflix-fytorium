@@ -1,9 +1,9 @@
 <script lang="ts">
+  import TopBar from '$lib/TopBar.svelte';
   import PhotoUpdates from '$lib/PhotoUpdates.svelte';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
 </script>
-<svelte:head><title>{data.plant.display_name} updates | Fytorium</title></svelte:head>
-<nav><a href={'/plants/' + data.plant.id}>Back to plant</a> · <a href="/journal">Journal</a></nav>
-<h1>{data.plant.display_name} updates</h1>
+<svelte:head><title>Photos of {data.plant.display_name} | Fytorium</title></svelte:head>
+<TopBar title={'Photos of ' + data.plant.display_name} back={{ href: '/plants/' + data.plant.id, label: 'plant' }} />
 <PhotoUpdates updates={data.updates} />

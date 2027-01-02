@@ -1,0 +1,31 @@
+/* The Android app's colours, from Theme.kt. Pages use these variables and no colours of their own. */
+:root {
+  color-scheme: light dark;
+  --primary: #3f6a2a; --on-primary: #ffffff;
+  --selected: #d6e8c8; --on-selected: #12210b;
+  --background: #f7faf0; --text: #1a1d17; --muted: #43483e;
+  --card: #ecf0e3; --field: #ffffff; --placeholder: #e0e5d7;
+  --outline: #74796d; --divider: #c4c9bb;
+  --error: #b3261e; --on-error: #ffffff;
+  --receipt: #2f332b; --on-receipt: #f0f3e6; --receipt-action: #b5d99c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #b5d99c; --on-primary: #173807;
+    --selected: #3d4b35; --on-selected: #d6e8c8;
+    --background: #12150f; --text: #e1e5d8; --muted: #c4c9bb;
+    --card: #23271f; --field: #0d100a; --placeholder: #383d34;
+    --outline: #8e9487; --divider: #43483e;
+    --error: #f2b8b5; --on-error: #601410;
+    --receipt: #e1e5d8; --on-receipt: #2d3229; --receipt-action: #3f6a2a;
+  }
+}
+body { margin: 0; background: var(--background); color: var(--text); font-family: Roboto, system-ui, sans-serif; line-height: 1.5; }
+a { color: var(--primary); }
+:is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+button, .button { font: inherit; font-weight: 500; min-height: 48px; padding: .5rem 1.5rem; cursor: pointer; border-radius: 1.5rem; border: 1px solid var(--outline); background: transparent; color: var(--primary); }
+button:disabled { cursor: default; opacity: .5; }
+input:not([type=checkbox], [type=radio], [type=file]), select, textarea { background: var(--field); color: var(--text); border: 1px solid var(--outline); border-radius: .5rem; }
+input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
+.icon-button { display: inline-grid; place-items: center; box-sizing: border-box; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; text-decoration: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,132 +1,150 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
-  import { navigating } from '$app/state';
-  import { batchScope, postponedLabel, taskKey, taskPresentation, type CareEvent, type ListedTask, type TaskList } from '$lib/tasks';
-  import type { Task } from '$lib/schedule/engine';
-  let { list, sitter = false, memberId }: { list: TaskList; sitter?: boolean; memberId?: string } = $props();
-  // A result patches only the row acted on. Every load of the list starts again from the server's rows.
-  let results = $derived.by(() => {
-    void list;
-    return {} as Record<string, { event: CareEvent; task: Task }>;
-  });
-  let requestIds = $state<Record<string, string>>({});
-  let busy = $state<Record<string, boolean>>({});
-  let message = $state('');
-  let saved = $state('');
+  import type { Snippet } from 'svelte';
+  import Icon from '$lib/Icon.svelte';
+  import Receipt from '$lib/Receipt.svelte';
+  import TaskRow from '$lib/TaskRow.svelte';
+  import TopBar from '$lib/TopBar.svelte';
+  import { occurrence, taskActions } from '$lib/task-actions.svelte';
+  import { careEventLabel, dayLabel, taskPresentation, type ListedTask, type TaskList, type TaskViewSettings } from '$lib/tasks';
+  // children show between the top bar and the Today/Upcoming switch. next names the first task after an empty day.
+  let { list, role, noPlants = false, next = null, children }: {
+    list: TaskList; role: 'owner' | 'family' | 'sitter'; noPlants?: boolean; next?: string | null; children?: Snippet;
+  } = $props();
+  const actions = taskActions(() => list.sections.flatMap(section => section.tasks));
+  const editor = $derived(role !== 'sitter');
+  const upcoming = $derived(list.view === 'upcoming');
+  const sort = $derived(list.settings.sort);
+  const sections = $derived(list.sections.filter(section => section.tasks.length));
+  const filter = $derived(list.settings.filter === 'all' ? '' : list.settings.filter + ' ');
+  const viewLabels = $derived([
+    { all: null, indoor: 'Indoor', outdoor: 'Outdoor' }[list.settings.filter],
+    { task: null, plant: 'Sorted by plant', site: 'Sorted by site' }[sort],
+    list.settings.show_completed ? "Showing others' completed" : null,
+  ].filter(label => label !== null));
+  let dialog = $state<HTMLDialogElement>();
+  let opened = $state(0);
   let saving = $state(false);
-  const title = $derived(list.view === 'upcoming' ? 'Upcoming' : 'Today');
-  const occurrence = (row: ListedTask) => row.completed_event?.id ?? [row.plant_id, taskKey(row), row.status === 'due' ? row.dueOn : '', row.postponed].join(':');
-  // invalidateAll aborts a navigation in flight, such as a plant link tapped right after Undo, so it runs once navigations settle.
-  function reload(settled: Promise<void> | null = null): Promise<void> {
-    const pending = navigating.complete;
-    if (!pending || pending === settled) return invalidateAll();
-    return pending.catch(() => {}).then(() => reload(pending));
+  let viewError = $state('');
+  // A card's heading names its care type, plant or site, so its rows do not repeat it.
+  const detail = (row: ListedTask) => sort === 'site' ? taskPresentation(row).label : row.site_name;
+  const pendingLabel = (row: ListedTask) => row.postponed && (upcoming || sort !== 'task') ? careEventLabel(row.postponed) : null;
+  function openView() {
+    viewError = '';
+    opened++;
+    dialog?.showModal();
   }
-  function actionFor(row: ListedTask) {
-    return row.completed_event ? { event: row.completed_event, task: row } : results[occurrence(row)];
-  }
-  async function act(row: ListedTask, action: 'complete' | 'snooze' | 'skip' | 'undo') {
-    const id = occurrence(row);
-    const done = actionFor(row);
-    const request = id + ':' + action;
-    busy[id] = true;
-    message = '';
-    requestIds[request] ??= crypto.randomUUID();
+  async function saveView(settings: TaskViewSettings) {
+    saving = true; viewError = '';
     try {
-      const response = await fetch(action === 'undo' && done ? done.event.batch_id ? '/api/task-batches/' + done.event.batch_id + '/undo' : '/api/care-events/' + done.event.id + '/undo' : '/api/plants/' + row.plant_id + '/tasks/' + taskKey(row) + '/' + action, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: action === 'undo' ? undefined : JSON.stringify({ request_id: requestIds[request] }),
-      });
-      const result = await response.json();
-      if (!response.ok) { message = result.message ?? 'Could not update the task. Try again.'; return; }
-      if (action === 'undo') {
-        const { [id]: _, ...others } = results;
-        results = others;
-        await reload();
-        return;
-      }
-      delete requestIds[request];
-      results = { ...results, [id]: { event: result.event, task: result.task } };
-      if (row.task_type === 'fertilize' && action === 'complete') await reload();
-    } catch { message = 'Could not reach Fytorium. Try again.'; }
-    finally { busy[id] = false; }
+      const response = await fetch('/api/tasks/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(settings) });
+      if (!response.ok) throw new Error('Could not save the task view.');
+      dialog?.close();
+      await actions.reload();
+      actions.show({ text: 'Task view saved.' });
+    } catch (cause) {
+      const text = cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'Could not reach Fytorium. Try again.';
+      // Without the dialog, such as after Reset, the receipt says it.
+      if (dialog?.open) viewError = text;
+      else actions.show({ text, failed: true });
+    } finally { saving = false; }
   }
-  async function saveView(event: SubmitEvent) {
+  function submitView(event: SubmitEvent) {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    saving = true;
-    message = ''; saved = '';
-    try {
-      const response = await fetch('/api/tasks/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sort: form.get('sort'), filter: form.get('filter'), show_completed: form.has('show_completed') }) });
-      if (!response.ok) { message = 'Could not save the task view.'; return; }
-      await reload();
-      saved = 'Task view saved.';
-    } catch { message = 'Could not reach Fytorium. Try again.'; }
-    finally { saving = false; }
+    void saveView({ sort: form.get('sort'), filter: form.get('filter'), show_completed: form.has('show_completed') } as TaskViewSettings);
   }
 </script>
-<section aria-labelledby="task-list-title">
-  <h2 id="task-list-title">{title}</h2>
-  <p>{list.today}{#if list.view === 'upcoming'} · Next 14 calendar days, including today{/if}</p>
-  <nav><a href="/">Today</a> · <a href="/upcoming">Upcoming</a></nav>
-  {#if !sitter}
-  <form onsubmit={saveView}>
-    <label for="task-sort">Sort tasks</label><select id="task-sort" name="sort" value={list.settings.sort}><option value="task">Task type</option><option value="plant">Plant</option><option value="site">Site</option></select>
-    <label for="task-filter">Filter location</label><select id="task-filter" name="filter" value={list.settings.filter}><option value="all">All</option><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option></select>
-    <label class="check"><input name="show_completed" type="checkbox" checked={list.settings.show_completed} /> Show others' completed tasks</label>
-    <button disabled={saving}>Save task view</button>
-  </form>
-  {/if}
-  {#if saved}<p role="status">{saved}</p>{/if}
-  {#if message}<p role="alert">{message}</p>{/if}
-  {#if list.sections.length === 0}<p>No tasks in this view.</p>{/if}
-  {#each list.sections as section, index (section.key)}
-    {#if section.day}
-      {#if section.day !== list.sections[index - 1]?.day}<h3>{section.day}</h3>{/if}
-      <h4>{section.label}</h4>
-    {:else}<h3>{section.label}</h3>{/if}
-    {#if section.tasks.length === 0}<p>No tasks due today.</p>{/if}
-    {#each section.tasks as row (occurrence(row))}
-      {@const rules = taskPresentation(row)}
-      {@const id = occurrence(row)}
-      {@const done = actionFor(row)}
-      {@const task = done?.task ?? row}
-      {@const batch = done?.event.batch_id ? batchScope(done.event, row.plant_name, row.custom_task_name ?? null) : null}
-      {@const until = row.postponed_until ?? (task.status === 'due' ? task.dueOn : null)}
-      <article data-task-type={taskKey(row)} aria-label={rules.label + ' for ' + row.plant_name}>
-        <div>
-          <a href={'/plants/' + row.plant_id}>{row.plant_name}</a>
-          <p>{rules.label}{#if row.site_name} · {row.site_name}{/if}</p>
-          {#if done}
-            <p role="status">{#if done.event.kind === 'completed'}Done{#if task.status === 'due'} · Next {rules.action}: {task.dueOn}{/if}{:else}{postponedLabel(done.event.kind, until)}{/if}</p>
-            {#if batch}<p>{batch.text}</p>{/if}
-          {:else if task.status === 'due'}
-            {#if task.lateDays > 0}<span class="late">{task.lateDays}d late</span>
-            {:else}<span>{task.dueOn === list.today ? 'Due today' : 'Due ' + task.dueOn}</span>{/if}
-          {/if}
-        </div>
-        <div class="actions">
-          {#if done}{#if !sitter || done.event.by_member === memberId}<button disabled={busy[id]} onclick={() => act(row, 'undo')}>{batch ? 'Undo all ' + batch.count : 'Undo'}</button>{/if}
-          {:else}
-            <button disabled={busy[id]} onclick={() => act(row, 'complete')}>Done</button>
-            {#if task.status === 'due' && task.dueOn <= list.today}<button disabled={busy[id]} onclick={() => act(row, 'snooze')}>Snooze 2 days</button>{/if}
-            <button disabled={busy[id]} onclick={() => act(row, 'skip')}>Skip</button>
-            {#if !sitter && row.task_type === 'repot'}<a href={'/plants/' + row.plant_id + '/repot'}>Repot with new pot and soil</a>{/if}
-          {/if}
-        </div>
-      </article>
+<TopBar title={upcoming ? 'Upcoming' : 'Today'}>
+  {#snippet actions()}
+    {#if editor}
+      {#if !noPlants}<button class="icon-button" aria-label="Task view" onclick={openView}><Icon name="tune" /></button>{/if}
+      <a class="icon-button" href="/plants/new" aria-label="Add plant"><Icon name="add" /></a>
+    {/if}
+  {/snippet}
+</TopBar>
+{@render children?.()}
+<div id="today" class="list">
+  {#if noPlants}
+    <div class="empty">
+      <Icon name="plants" size={64} />
+      <h2>{editor ? 'Add your first plant' : 'Nothing is shared with you yet'}</h2>
+      {#if editor}<a class="button primary" href="/plants/new">Add plant</a>{:else}<p>Ask the household owner to share plants.</p>{/if}
+      {#if role === 'owner'}<a class="button plain" href="/import">Import from Planta</a>{/if}
+    </div>
+  {:else}
+    <nav aria-label="Task lists"><a href="/" aria-current={upcoming ? undefined : 'page'}>Today</a><a href="/upcoming" aria-current={upcoming ? 'page' : undefined}>Upcoming</a></nav>
+    {#if editor && viewLabels.length}
+      <div class="view">{#each viewLabels as label}<span>{label}</span>{/each}<button class="plain" disabled={saving} onclick={() => saveView({ sort: 'task', filter: 'all', show_completed: false })}>Reset</button></div>
+    {/if}
+    {#if sections.length === 0}
+      <div class="empty">
+        <Icon name="plants" size={64} />
+        <h2>{upcoming ? `No upcoming ${filter}tasks` : filter ? `No ${filter}tasks today` : 'Nothing to do today'}</h2>
+        {#if next}<p>{next}</p>{/if}
+      </div>
+    {/if}
+    {#each sections as section, index (section.key)}
+      {@const due = section.tasks.some(row => !actions.result(row) && row.status === 'due' && row.dueOn <= list.today)}
+      {@const results = section.tasks.flatMap(row => actions.result(row) ?? [])}
+      {#if section.day && section.day !== sections[index - 1]?.day}<h2 class="day">{dayLabel(section.day, list.today)}</h2>{/if}
+      <section class="card">
+        <svelte:element this={section.day ? 'h3' : 'h2'} class="heading" id={'card-' + index}>{section.label}</svelte:element>
+        {#each section.tasks as row (occurrence(row))}
+          <TaskRow {row} today={list.today} {actions} title={sort === 'plant' ? taskPresentation(row).label : row.plant_name} detail={detail(row)} label={pendingLabel(row)} />
+        {/each}
+        <!-- A handled card keeps the button's place, so the rows below do not move under the next tap. -->
+        {#if editor && !upcoming && sort === 'task' && (due || results.length)}
+          <button class="all" aria-describedby={'card-' + index} disabled={!due || actions.working} onclick={tap => actions.handleAll('/api/tasks/' + section.key + '/complete-all', { customTaskName: section.label }, tap.currentTarget)}>
+            {due ? 'Handle all tasks' : results.some(done => done.event.kind === 'completed') ? 'All done' : 'Nothing due today'}
+          </button>
+        {/if}
+      </section>
     {/each}
-  {/each}
-</section>
+  {/if}
+</div>
+{#if editor}
+  <dialog bind:this={dialog} aria-labelledby="task-view-title">
+    <h2 id="task-view-title">Task view</h2>
+    <!-- Each opening starts from the saved view, not from choices left unsaved before. -->
+    {#key opened}
+      <form onsubmit={submitView}>
+        <label for="task-sort">Sort tasks</label><select id="task-sort" name="sort" value={sort}><option value="task">Task type</option><option value="plant">Plant</option><option value="site">Site</option></select>
+        <label for="task-filter">Filter location</label><select id="task-filter" name="filter" value={list.settings.filter}><option value="all">All</option><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option></select>
+        <label class="check"><input name="show_completed" type="checkbox" checked={list.settings.show_completed} /> Show others' completed tasks</label>
+        {#if viewError}<p role="alert">{viewError}</p>{/if}
+        <div class="buttons"><button type="button" class="plain" onclick={() => dialog?.close()}>Cancel</button><button class="primary" disabled={saving}>Save task view</button></div>
+      </form>
+    {/key}
+  </dialog>
+{/if}
+<Receipt {actions} />
 <style>
-  section { margin: 1.5rem 0; }
-  article { padding: 1rem; margin: .75rem 0; border-radius: .75rem; background: white; overflow-wrap: anywhere; }
-  article a { font-weight: 600; }
-  article p { margin: .25rem 0; }
-  .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; align-items: center; }
-  .late { display: inline-block; color: #9f1239; background: #ffe4e6; padding: .15rem .5rem; border-radius: .5rem; }
-  form { display: grid; gap: .75rem; margin: 1rem 0; }
-  label { display: grid; gap: .25rem; }
-  select { font: inherit; padding: .75rem; max-width: 100%; border-radius: .5rem; }
-  .check { display: flex; align-items: center; gap: .5rem; }
+  /* The space at the end lets the last row scroll clear of a receipt. */
+  .list { display: flex; flex-direction: column; gap: 1rem; padding-bottom: 5rem; }
+  nav { display: flex; padding: 4px; border-radius: 2rem; background: var(--placeholder); }
+  nav a { flex: 1; min-height: 48px; align-content: center; border-radius: 1.5rem; color: var(--text); font-size: .875rem; font-weight: 500; text-align: center; text-decoration: none; }
+  nav a[aria-current] { background: var(--primary); color: var(--on-primary); }
+  .view { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .view span { padding: .375rem .75rem; border-radius: .5rem; background: var(--selected); color: var(--on-selected); font-size: .875rem; font-weight: 500; }
+  .day { margin: .5rem 0 0; font-size: 1.5rem; }
+  .card { display: flex; flex-direction: column; border-radius: 1.5rem; background: var(--card); }
+  .heading { margin: 0; padding: 1rem 1.25rem; font-size: 1.5rem; line-height: 1.33; overflow-wrap: anywhere; }
+  h3.heading { font-size: 1.375rem; }
+  .all { align-self: center; margin: .75rem 0 1rem; border: 0; background: var(--selected); color: var(--on-selected); font-size: .875rem; }
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 2rem 0; color: var(--primary); text-align: center; }
+  .empty h2, .empty p { margin: 0; color: var(--text); }
+  .empty h2 { font-size: 1.5rem; font-weight: 400; }
+  a.button { box-sizing: border-box; align-content: center; text-decoration: none; }
+  .primary { border: 0; background: var(--primary); color: var(--on-primary); }
+  .plain { border: 0; }
+  dialog { box-sizing: border-box; width: min(100% - 2rem, 26rem); padding: 1.5rem; border: 0; border-radius: 1.5rem; background: var(--card); color: var(--text); }
+  dialog::backdrop { background: var(--text); opacity: .5; }
+  @media (prefers-color-scheme: dark) { dialog::backdrop { background: var(--background); opacity: .7; } }
+  dialog h2 { margin: 0 0 1rem; font-size: 1.375rem; font-weight: 400; }
+  form { display: grid; gap: .5rem; }
+  select { min-height: 48px; margin-bottom: .5rem; padding: 0 .75rem; font: inherit; }
+  .check { display: flex; align-items: center; gap: .75rem; min-height: 48px; }
+  .check input { width: 20px; height: 20px; }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+  [role=alert] { margin: 0; color: var(--error); }
 </style>
